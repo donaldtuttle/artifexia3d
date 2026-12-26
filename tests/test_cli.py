@@ -569,6 +569,62 @@ class TestTools(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertTrue(out.is_file())
 
+    def dds(self, body, dxgi=None, bits=0, masks=()):
+        """Build a 4 x 4 texture: one DX10 compressed block or masked raw pixels."""
+        header = struct.pack("<7I44x", 124, 0x1007, 4, 4, 0, 0, 0)
+        if dxgi:
+            header += struct.pack("<2I4s5I", 32, 4, b"DX10", 0, 0, 0, 0, 0)
+        else:
+            flags = 0x41 if len(masks) == 4 else 0x40
+            padded = (*masks, 0)[:4]
+            header += struct.pack("<8I", 32, flags, 0, bits, *padded)
+        header += struct.pack("<5I", 0x1000, 0, 0, 0, 0)
+        if dxgi:
+            header += struct.pack("<5I", dxgi, 3, 0, 1, 0)
+        return b"DDS " + header + body
+
+    def test_deep_dds_textures_are_rejected(self):
+        block, pixels = bytes(range(3, 19)), bytes(range(128))
+        for reason, data in [
+            ("BC6H unsigned", self.dds(block, dxgi=95)),
+            ("BC6H signed", self.dds(block, dxgi=96)),
+            (
+                "10-bit color",
+                self.dds(pixels[:64], bits=32,
+                         masks=(0x3FF00000, 0xFFC00, 0x3FF, 0xC0000000)),
+            ),
+            ("16-bit color", self.dds(pixels[:64], bits=32, masks=(0xFFFF, 0xFFFF0000, 0))),
+        ]:  # fmt: skip
+            (self.dir / "a.dds").write_bytes(data)
+            for option in (("--width", 8), ("--tile",)):
+                with self.subTest(reason=reason, option=option):
+                    out = self.dir / "out.png"
+                    out.unlink(missing_ok=True)
+                    r = self.run_tool("material.py", "a.dds", *option, "--output", out)
+                    self.assert_clean_error(r, out)
+                    self.assertIn("8-bit", r.stderr)
+                    self.assertEqual((self.dir / "a.dds").read_bytes(), data)
+
+    def test_8_bit_dds_textures_are_still_read(self):
+        block, pixels = bytes(range(64, 80)), bytes(range(64))
+        for reason, data in [
+            ("BC1", self.dds(block[:8], dxgi=71)),
+            ("BC4", self.dds(block[:8], dxgi=80)),
+            ("BC5", self.dds(block, dxgi=83)),
+            ("BC7", self.dds(block, dxgi=98)),
+            ("RGBA", self.dds(pixels, dxgi=28)),
+            ("BGR", self.dds(pixels[:48], bits=24, masks=(0xFF0000, 0xFF00, 0xFF))),
+            ("5-6-5", self.dds(pixels[:32], bits=16, masks=(0xF800, 0x7E0, 0x1F))),
+        ]:
+            with self.subTest(reason=reason):
+                source = self.dir / "a.dds"
+                source.write_bytes(data)
+                out = self.dir / f"{reason}.png"
+                r = self.run_tool("material.py", source, "--width", 4, "--output", out)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                with Image.open(source) as original, Image.open(out) as result:
+                    np.testing.assert_array_equal(result, original.convert("RGBA"))
+
     def test_avif_depth_follows_the_primary_image(self):
         def box(kind, *parts):
             body = b"".join(parts)

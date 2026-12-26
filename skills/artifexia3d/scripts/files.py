@@ -116,6 +116,13 @@ def require_8_bit(im, path):
     elif im.format == "SGI":
         with Path(path).open("rb") as f:
             depth = 8 * f.read(4)[3]
+    elif im.format == "DDS":
+        codec, args = im.tile[0][0], im.tile[0][3]
+        if codec == "bcn" and args[0] == 6:
+            depth = 16  # BC6H stores half floats.
+        elif codec == "dds_rgb":
+            # Each mask marks one channel's bits. Dividing drops its trailing zeros.
+            depth = max([(m // (m & -m)).bit_length() for m in args[1] if m], default=8)
     elif im.format in ("JPEG2000", "AVIF"):
         find = avif_depth if im.format == "AVIF" else jpeg2000_depth
         try:
