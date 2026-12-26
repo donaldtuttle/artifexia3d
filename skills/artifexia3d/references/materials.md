@@ -6,7 +6,7 @@ For photos, check that the swatch fills the frame and flag strong directional li
 
 ```sh
 python3 scripts/material.py linen.png --tile --width 2048 --output repeatable.png
-python3 scripts/maps.py repeatable.png linen_out --wrap --preset fabric --workflow openpbr --glb pbr --layers sheen --width-mm 240 --relief-mm 0.35 --steps 192
+python3 scripts/maps.py repeatable.png linen_out --wrap --preset fabric --workflow openpbr --glb pbr --layers sheen --width-mm 240 --relief-mm 0.35 --strength 0 --steps 512
 ```
 
 Use --width alone for aspect-preserving Lanczos resizing. Enlargement cannot recover missing threads. The tile option crossfades opposite border strips. Inspect repeat.png at the intersections, especially directional patterns and transparent edges. Reject mirrored grain or ghost threads if visible. Periodic filtering alone does not repair a bad seam.
@@ -24,10 +24,10 @@ Use fabric, leather, patent or brushed as --preset. Override detail, material an
 ## Export and inspect
 
 ```sh
-python3 scripts/maps.py panel.png out --preset brushed --glb pbr --layers aniso coat --obj --width-mm 120 --relief-mm 0.2
+python3 scripts/maps.py panel.png out --preset brushed --glb pbr --layers aniso coat --obj --width-mm 120 --relief-mm 0.2 --strength 0 --steps 512
 ```
 
-Use a fresh directory. The ZIP includes exports, maps and previews. Default width is 100 mm. Height follows image aspect. Relief is the black-to-white range centered at zero. Mesh units are meters. Steps are segments on the longest side (1 to 512). Increase sampling before interpreting displaced fine grain. Avoid applying height twice.
+Use a fresh directory. The ZIP includes exports, maps and previews. Default width is 100 mm. Height follows image aspect. Relief is the black-to-white range centered at zero. Mesh units are meters. Steps are segments on the longest side (1 to 512). Increase sampling before interpreting displaced fine grain. Displacement and the normal map both come from the same height. With --relief-mm, use --strength 0 so a PBR GLB does not shade the relief twice. For detail finer than the mesh can carry, keep the normal map and leave --relief-mm at 0.
 
 - PBR GLB embeds base color, optional alpha, tangent normal and ORM. Optional layers are coat, sheen, aniso and emission. Check extension support in the intended viewer. Use --emit-above with emission.
 - For a +Y normal map, shine a light from above a known raised feature. Its upper slope should brighten. Move the light below it and check that the highlight follows. If an older PBR GLB reverses this response, update to 1.0.0 or later and re-export from the original inputs. Undo any green-channel flip added to compensate for the old exporter.
@@ -40,4 +40,4 @@ Use a fresh directory. The ZIP includes exports, maps and previews. Default widt
 python3 scripts/material.py textile.u3m
 ```
 
-Inspect JSON front and back independently. Check reported local paths relative to the material. Keep missing textures and external references unresolved. Preserve scale, rotation, measured values and side differences. Map basecolor to color, normal to tangent normal, displacement to scaled relief, roughness to roughness and alpha to opacity. Verify transmission and sheen in the target. Treat the report as an inventory. For automation, verify the installed KeyShot API before writing or executing integration code. Report which checks occurred inside the host.
+Inspect JSON front and back independently. The report lists every image path, whatever its file type. Check local paths relative to the material. Keep missing textures and external references unresolved. Preserve scale, rotation, measured values and side differences. Map basecolor to color, normal to tangent normal, displacement to scaled relief, roughness to roughness and alpha to opacity. Verify transmission and sheen in the target. Treat the report as an inventory. For automation, verify the installed KeyShot API before writing or executing integration code. Report which checks occurred inside the host.

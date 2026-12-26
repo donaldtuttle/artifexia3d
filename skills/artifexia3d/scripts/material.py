@@ -9,7 +9,9 @@ from PIL import Image, ImageOps
 
 def inspect(path):
     doc = json.loads(path.read_text(encoding="utf-8-sig"))
-    material = doc.get("material", doc)
+    material = doc.get("material", doc) if isinstance(doc, dict) else None
+    if not isinstance(material, dict):
+        raise ValueError("Expected a U3M material object")
     report = {
         "schema": doc.get("schema"),
         "name": material.get("name"),
@@ -18,30 +20,41 @@ def inspect(path):
     }
     root = path.resolve().parent
 
-    def scan(value):
+    def scan(value, key=None):
         if isinstance(value, dict):
-            for child in value.values():
-                scan(child)
+            for name, child in value.items():
+                scan(child, name)
         elif isinstance(value, list):
             for child in value:
                 scan(child)
-        elif isinstance(value, str) and value.lower().endswith(
-            (".jpg", ".jpeg", ".png", ".exr", ".tif", ".tiff", ".bmp")
+        elif isinstance(value, str) and (
+            (key == "path" and value)
+            or value.lower().endswith(
+                (".jpg", ".jpeg", ".png", ".exr", ".tif", ".tiff", ".bmp")
+                + (".tga", ".webp")
+            )
         ):
             local = value.replace(chr(92), "/")
             status = "external or unsafe"
             if (
                 ":" not in local
+                and "\x00" not in local
                 and not local.startswith("/")
                 and ".." not in local.split("/")
             ):
-                file = (root / local).resolve()
-                if root in file.parents:
-                    status = "present" if file.is_file() else "missing"
+                try:
+                    file = (root / local).resolve()
+                    if root in file.parents:
+                        status = "present" if file.is_file() else "missing"
+                except (OSError, RuntimeError, ValueError):
+                    # A malformed path or symlink loop must not hide other textures.
+                    status = "external or unsafe"
             report["textures"][value] = status
 
     for side in ("front", "back"):
         body = material.get(side) or {}
+        if not isinstance(body, dict):
+            raise ValueError(f"Expected an object for the {side} side")
         report["sides"][side] = {k: v for k, v in body.items() if v is not None}
     scan(doc)
     print(json.dumps(report, indent=2))
@@ -62,8 +75,7 @@ def tile(im):
     return Image.fromarray(np.rint(pixels).astype("uint8"))
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
+def run(p):
     p.add_argument("source", type=Path)
     p.add_argument("--output", type=Path)
     p.add_argument("--tile", action="store_true")
@@ -85,6 +97,14 @@ def main():
         im = tile(im)
     with a.output.open("xb") as f:
         im.save(f, format="PNG")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    try:
+        run(p)
+    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+        p.error(str(exc))
 
 
 if __name__ == "__main__":

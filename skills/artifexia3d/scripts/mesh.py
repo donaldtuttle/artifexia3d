@@ -103,7 +103,7 @@ def export(path, mesh, maps=None, vertex=False, extensions=()):
     for idx in faces.T:
         np.add.at(n, idx, cross)
     length = np.linalg.norm(n, axis=1, keepdims=True)
-    if np.any(length < 1e-15):
+    if np.any(length <= 1e-12 * length.max()):
         raise ValueError("Degenerate surface")
     n /= length
     attrs["POSITION"] = acc(pos, "VEC3")

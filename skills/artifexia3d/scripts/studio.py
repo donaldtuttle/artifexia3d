@@ -1,6 +1,8 @@
 """Seeded textures, parametric meshes, waveform tori and linear studio lighting."""
 
 import argparse
+import struct
+import warnings
 from pathlib import Path
 import numpy as np
 from scipy import ndimage as nd
@@ -37,16 +39,29 @@ def texture(kind, n, seed):
 
 
 def waveform(path, n):
-    _, v = wavfile.read(path)
+    try:
+        with warnings.catch_warnings():
+            # SciPy can return partial samples on EOF. Allow unrelated metadata warnings.
+            warnings.filterwarnings(
+                "error", r"Reached EOF prematurely", wavfile.WavFileWarning
+            )
+            _, v = wavfile.read(path)
+    except (EOFError, struct.error, wavfile.WavFileWarning) as exc:
+        raise ValueError("Truncated WAV file") from exc
+    except (ZeroDivisionError, UnboundLocalError, TypeError) as exc:
+        # SciPy can fail on a zero channel count, missing chunks or invalid dtype.
+        raise ValueError("Invalid WAV header") from exc
     unsigned = v.dtype == np.uint8
     v = v.astype(float) - (128 if unsigned else 0)
-    if v.ndim == 2:
-        v = v.mean(1)
     if not len(v) or not np.isfinite(v).all():
         raise ValueError("Invalid WAV samples")
-    envelope = np.max(
-        abs(v[np.linspace(0, len(v) - 1, n * 64).astype(int)]).reshape(n, 64), axis=1
-    )
+    # Take each segment's peak over every sample and channel.
+    v = abs(v)
+    if v.ndim == 2:
+        v = v.max(1)
+    # Keep exact boundaries without overflowing 32-bit platform integers.
+    starts = np.arange(n, dtype=np.int64) * len(v) // n
+    envelope = np.maximum.reduceat(v, starts)
     return nd.gaussian_filter1d(envelope, 1, mode="wrap") / max(envelope.max(), 1e-12)
 
 
@@ -102,8 +117,7 @@ def lighting(width, angle, exposure):
     return frame * 2.0**exposure
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
+def run(p):
     p.add_argument(
         "kind",
         choices=["weave", "marble", "noise", "torus", "cymatics", "fractal", "studio"],
@@ -146,6 +160,14 @@ def main():
         if not 16 <= n <= 512 or not a.distance >= 0:
             p.error("Choose 16..512 samples and nonnegative distance")
         export(out, shape(a.kind, n, a.seed, a.distance, a.phase, a.wav))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    try:
+        run(p)
+    except (OSError, ValueError) as exc:
+        p.error(str(exc))
 
 
 if __name__ == "__main__":

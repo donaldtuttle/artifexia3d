@@ -2,6 +2,7 @@
 
 import argparse
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 import numpy as np
 from scipy import ndimage as nd
@@ -37,8 +38,16 @@ def png(x):
     return Image.fromarray(np.rint(255 * np.clip(x, 0, 1)).astype("uint8"))
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
+def preview(im, width, height):
+    # Some Pillow versions can round the short edge of a thin strip to zero.
+    if im.width * height > im.height * width:
+        height = max(1, round(im.height / im.width * width))
+    else:
+        width = max(1, round(im.width / im.height * height))
+    return im.resize((width, height), Image.Resampling.BICUBIC)
+
+
+def run(p):
     p.add_argument("source", type=Path)
     p.add_argument("out", type=Path)
     p.add_argument("--workflow", choices=["core", "openpbr"], default="core")
@@ -65,6 +74,8 @@ def main():
     )
     p.add_argument("--emit-above", type=int, choices=range(256), metavar="0..255")
     a = p.parse_args()
+    if a.out.exists() or a.out.is_symlink():
+        p.error("Use a new output directory")
     presets = {
         "fabric": ("fine", 0.75, "dielectric"),
         "leather": ("balanced", 0.45, "dielectric"),
@@ -170,37 +181,52 @@ def main():
             anisotropy_mask=aniso,
             specular_roughness_anisotropy=aniso,
         )
-    a.out.mkdir(parents=True, exist_ok=False)
-    stem = a.source.stem
-    grid = Image.new("RGB", (720, 220 * ((len(maps) + 2) // 3)), "#17191e")
-    draw = ImageDraw.Draw(grid)
-    with ZipFile(a.out / (stem + "_maps.zip"), "w") as z:
-        for i, (key, im) in enumerate(maps.items()):
-            path = a.out / (stem + "_" + key + ".png")
-            im.save(path)
-            z.write(path, path.name)
-            thumb = ImageOps.contain(im, (228, 184))
-            x, y = i % 3 * 240, i // 3 * 220
-            grid.paste(thumb, (x + 120 - thumb.width // 2, y + 96 - thumb.height // 2))
-            draw.text((x + 8, y + 194), key, fill="white")
-        if a.wrap:
-            tile = ImageOps.contain(rgb, (512, 512))
-            repeat = Image.new("RGB", (2 * tile.width, 2 * tile.height))
-            for x in (0, tile.width):
-                for y in (0, tile.height):
-                    repeat.paste(tile, (x, y))
-            repeat.save(a.out / "repeat.png")
-            z.write(a.out / "repeat.png", "repeat.png")
-        if a.glb or a.obj:
-            mesh = swatch(maps, a.relief_mm / 1000, a.width_mm / 1000, a.steps)
-            for suffix, enabled in [(".glb", a.glb), (".obj", a.obj)]:
-                if enabled:
-                    model = a.out / (stem + suffix)
-                    export(model, mesh, maps, a.glb == "vertex", a.layers or ())
-                    z.write(model, model.name)
-        grid.save(a.out / "preview.png")
-        z.write(a.out / "preview.png", "preview.png")
+    # Move the folder into place only when every file is written.
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=a.out.parent) as tmp:
+        out = Path(tmp) / "result"
+        out.mkdir()
+        stem = a.source.stem
+        grid = Image.new("RGB", (720, 220 * ((len(maps) + 2) // 3)), "#17191e")
+        draw = ImageDraw.Draw(grid)
+        with ZipFile(out / (stem + "_maps.zip"), "w") as z:
+            for i, (key, im) in enumerate(maps.items()):
+                path = out / (stem + "_" + key + ".png")
+                im.save(path)
+                z.write(path, path.name)
+                thumb = preview(im, 228, 184)
+                x, y = i % 3 * 240, i // 3 * 220
+                grid.paste(
+                    thumb, (x + 120 - thumb.width // 2, y + 96 - thumb.height // 2)
+                )
+                draw.text((x + 8, y + 194), key, fill="white")
+            if a.wrap:
+                tile = preview(rgb, 512, 512)
+                repeat = Image.new("RGB", (2 * tile.width, 2 * tile.height))
+                for x in (0, tile.width):
+                    for y in (0, tile.height):
+                        repeat.paste(tile, (x, y))
+                repeat.save(out / "repeat.png")
+                z.write(out / "repeat.png", "repeat.png")
+            if a.glb or a.obj:
+                mesh = swatch(maps, a.relief_mm / 1000, a.width_mm / 1000, a.steps)
+                for suffix, enabled in [(".glb", a.glb), (".obj", a.obj)]:
+                    if enabled:
+                        model = out / (stem + suffix)
+                        export(model, mesh, maps, a.glb == "vertex", a.layers or ())
+                        z.write(model, model.name)
+            grid.save(out / "preview.png")
+            z.write(out / "preview.png", "preview.png")
+        out.rename(a.out)
     print(vars(a), "selected kernel:", detail, "size:", rgb.size)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    try:
+        run(p)
+    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+        p.error(str(exc))
 
 
 if __name__ == "__main__":
