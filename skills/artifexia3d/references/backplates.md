@@ -28,9 +28,9 @@ If generation produces only a partial panorama or a visible join, correct the so
 Run from the skill directory with a fresh output folder. Use 8-bit opaque sRGB RGB PNG or JPEG, or standard Radiance RGBE .hdr in -Y +X order. Convert other formats in a color-managed host first. The reader uses the stored RGBE values without applying optional header exposure factors.
 
 ```sh
-python3 scripts/backplate.py plaza.png check --check-only
-python3 scripts/backplate.py plaza.png wide --yaw 18 --pitch -6 --hfov 83
-python3 scripts/backplate.py studio.hdr detail --width 1920 --height 1080 --lens-mm 35 --sensor-mm 36 --pitch 0 --samples 2
+python3 -B scripts/backplate.py /path/to/project/plaza.png /path/to/project/check --check-only
+python3 -B scripts/backplate.py /path/to/project/plaza.png /path/to/project/wide --yaw 18 --pitch -6 --hfov 83
+python3 -B scripts/backplate.py /path/to/project/studio.hdr /path/to/project/detail --width 1920 --height 1080 --lens-mm 35 --sensor-mm 36 --pitch 0 --samples 2
 ```
 
 - Default output is 2000 by 1000. Width alone gives a 2:1 view. Pass width and height to match another render gate. Each image is limited to 40 MP and 16384 pixels per side.

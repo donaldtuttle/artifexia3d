@@ -130,7 +130,16 @@ python3 -B -m unittest discover -s tests -v
 The [test suite](tests) checks GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.0.1 and upgrade notes</summary>
+<summary>Version 1.0.2 and upgrade notes</summary>
+
+**1.0.2**
+
+- **Terrain and cymatics now lie flat.** GLB and OBJ exports put height on +Y, the up axis in glTF. Earlier versions put it on +Z, so the sheets stood on edge. Remove any manual rotation when replacing an older export. In a Z-up application, check the import axis for OBJ files. Shape, scale and vertex colors are unchanged. Swatches and tori keep their orientation.
+- WAV files with missing audio or a mismatched block size are rejected. Re-export any torus made from a damaged recording.
+- `maps.py` rejects 16-bit PNG input. Convert to 8-bit sRGB first.
+- A failed write leaves no partial file, and outputs never follow symlinks.
+
+**1.0.1**
 
 Re-export WAV tori to use the loudest sample across channels in each segment. U3M inspection now includes image paths regardless of extension. Failed map exports leave no partial output folder. Scripts report invalid input with exit code 2.
 

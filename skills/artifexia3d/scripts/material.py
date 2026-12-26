@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
+from files import new_file
 
 
 def inspect(path):
@@ -95,7 +96,7 @@ def run(p):
         im = im.resize((a.width, h), Image.Resampling.LANCZOS)
     if a.tile:
         im = tile(im)
-    with a.output.open("xb") as f:
+    with new_file(a.output) as f:
         im.save(f, format="PNG")
 
 
@@ -105,6 +106,10 @@ def main():
         run(p)
     except (OSError, ValueError, Image.DecompressionBombError) as exc:
         p.error(str(exc))
+    except MemoryError:
+        p.error("Not enough memory for this input")
+    except RecursionError:
+        p.error("The U3M file is nested too deeply")
 
 
 if __name__ == "__main__":

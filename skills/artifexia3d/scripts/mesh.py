@@ -3,6 +3,7 @@
 import io, json, struct
 import numpy as np
 from PIL import Image
+from files import new_file
 
 
 def grid(x, y, z):
@@ -26,12 +27,13 @@ def swatch(maps, relief, width, steps):
     return grid(x * width, y * width * h / w, (z - 0.5) * relief)
 
 
-def export(path, mesh, maps=None, vertex=False, extensions=()):
+def export(path, mesh, maps=None, vertex=False, extensions=(), up=2):
+    """Write a mesh. Default vertex colors follow the height on axis `up`."""
     pos, faces, uv = mesh
     if not np.isfinite(pos).all():
         raise ValueError("Invalid geometry")
     if path.suffix.lower() == ".obj":
-        with path.open("x") as f:
+        with new_file(path, "x") as f:
             for p in pos:
                 print("v", *p, file=f)
             for u, v in uv:
@@ -123,7 +125,8 @@ def export(path, mesh, maps=None, vertex=False, extensions=()):
                 )
                 m["alphaMode"] = "BLEND"
         else:
-            t = (pos[:, 2] - pos[:, 2].min()) / max(np.ptp(pos[:, 2]), 1e-9)
+            level = pos[:, up]
+            t = (level - level.min()) / max(np.ptp(level), 1e-9)
             color = np.column_stack((0.06 + 0.78 * t, 0.22 + 0.4 * t, 0.55 - 0.39 * t))
         attrs["COLOR_0"] = acc(color, "VEC" + str(color.shape[1]))
     else:
@@ -189,7 +192,7 @@ def export(path, mesh, maps=None, vertex=False, extensions=()):
     doc["buffers"] = [{"byteLength": len(data)}]
     raw = json.dumps(doc, allow_nan=False).encode()
     raw += b" " * (-len(raw) % 4)
-    with path.open("xb") as f:
+    with new_file(path) as f:
         f.write(
             struct.pack(
                 "<4s4I", b"glTF", 2, 28 + len(raw) + len(data), len(raw), 0x4E4F534A

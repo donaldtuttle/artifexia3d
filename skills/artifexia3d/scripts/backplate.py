@@ -359,6 +359,8 @@ def main():
         render(p.parse_args())
     except (OSError, ValueError, Image.DecompressionBombError) as exc:
         p.error(str(exc))
+    except MemoryError:
+        p.error("Not enough memory for this input")
 
 
 if __name__ == "__main__":
