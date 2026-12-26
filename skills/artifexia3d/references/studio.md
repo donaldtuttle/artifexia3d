@@ -20,7 +20,7 @@ Choose a seeded multi-octave height field, a standing-wave interference surface 
 
 For QOFT-inspired art, use observer distance to attenuate amplitude by exp(-0.2 × distance). Phase is in radians. Hold seed and tessellation fixed to compare states. Treat this as a creative mapping. For a recursive form outside the presets, define a base primitive, child transform, stopping depth and face budget before building. Check for degenerate faces and disconnected shells.
 
-For a supplied WAV, downmix channels and sample a smoothed peak envelope around the torus. Geometry reflects amplitude. No audio is embedded. For animation, keep topology and camera fixed, vary phase or observer distance per frame, and render with a compatible renderer. WAV mode uses the recording instead of phase modulation. Verify frame continuity and loop endpoints before delivering a movie.
+For a supplied WAV, the torus follows a smoothed peak envelope. Each segment uses the loudest sample from any channel. Geometry reflects amplitude. No audio is embedded. For animation, keep topology and camera fixed, vary phase or observer distance per frame, and render with a compatible renderer. WAV mode uses the recording instead of phase modulation. Verify frame continuity and loop endpoints before delivering a movie.
 
 ## Light the scene
 

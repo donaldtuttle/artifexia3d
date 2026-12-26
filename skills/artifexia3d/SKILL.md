@@ -3,7 +3,7 @@ name: artifexia3d
 license: MIT
 compatibility: Python 3.10+ with Pillow, NumPy and SciPy for the local scripts.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
 description: Use ArtIfexia3D for material photos, PBR and OpenPBR texture sets, seamless swatches, KeyShot shader setup, U3M inspection, glTF and GLB exports, displaced OBJ surfaces, procedural patterns, QOFT-inspired geometry, audio-reactive torus models, HDRI studio lighting, scenic 360 panoramas, matched perspective backplates, camera framing and environment seam checks.
 ---
 

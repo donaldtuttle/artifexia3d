@@ -6,7 +6,7 @@ Build a material, a 3D sample and an environment with a matching camera view. Ar
 
 ## Install or update
 
-The public skill is version **1.0.0** and uses the [MIT License](LICENSE). Install it in your project, then install the Python dependencies in a Python 3.10+ virtual environment.
+The public skill is version **1.0.1** and uses the [MIT License](LICENSE). Install it in your project, then install the Python dependencies in a Python 3.10+ virtual environment.
 
 ```sh
 npx skills add donaldtuttle/artifexia3d --skill artifexia3d
@@ -19,7 +19,9 @@ To update an existing project install, run this from the project root. For a glo
 npx skills update artifexia3d -p
 ```
 
-**Upgrading from an unversioned copy?** Re-export older PBR GLBs from the original inputs. Remove any green-channel flip you added to compensate for inverted relief. Standalone PNGs, vertex-color GLBs and OBJs are unaffected. [See the lighting comparison](#pbr-glb-relief-check).
+**Upgrading from an unversioned copy?** Re-export older PBR GLBs from the original inputs. Remove any green-channel flip you added to compensate for inverted relief. Standalone PNGs, vertex-color GLBs and OBJs are unaffected by that fix. [See the lighting comparison](#pbr-glb-relief-check).
+
+**New in 1.0.1:** WAV-driven tori follow every peak in the recording, on every channel. Re-export older ones to pick this up. U3M reports list every image path. Failed map exports leave no partial folder, and invalid input gives a short error.
 
 ## HDRI & Backplate
 
@@ -64,7 +66,7 @@ python3 -m pip install pillow numpy scipy
 cd skills/artifexia3d
 python3 scripts/studio.py weave linen.png --seed 7
 # Inspect linen.png before deriving passes.
-python3 scripts/maps.py linen.png sample --preset fabric --wrap --workflow openpbr --glb pbr --layers sheen --relief-mm 0.3
+python3 scripts/maps.py linen.png sample --preset fabric --wrap --workflow openpbr --glb pbr --layers sheen --relief-mm 0.3 --strength 0 --steps 512
 python3 scripts/studio.py studio softbox.hdr --size 4096 --rotate 35
 python3 scripts/backplate.py softbox.hdr view --yaw -10 --pitch 15 --hfov 90 --width 1024
 ```
