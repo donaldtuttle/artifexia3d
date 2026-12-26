@@ -1,6 +1,6 @@
 # ArtIfexia3D
 
-**ArtIfexia3D is an AI agent skill for 3D product visualization.** It pairs natural-language instructions with local Python tools to create editable materials, 3D models, studio lighting and matching backgrounds.
+**ArtIfexia3D is an AI agent skill for 3D product visualization.** It pairs natural-language instructions with local Python tools to create editable materials, procedural 3D models, studio lighting and matching backgrounds.
 
 [Install](#install-or-update) · [Run the demo](#run-from-a-checkout) · [View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [MIT license](LICENSE)
 
