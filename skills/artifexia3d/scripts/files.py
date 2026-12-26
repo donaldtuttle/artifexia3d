@@ -1,4 +1,4 @@
-"""Create output files that never overwrite, follow links or survive a failed write."""
+"""Check image depth and create output files that never overwrite or stay half-written."""
 
 from contextlib import contextmanager
 from pathlib import Path
@@ -15,3 +15,15 @@ def new_file(path, mode="xb"):
     except BaseException:
         path.unlink(missing_ok=True)
         raise
+
+
+def require_8_bit(im, path):
+    """Reject deeper images. Pillow opens some as 8-bit, so read the stored depth."""
+    depth = 8
+    if im.format == "PNG":
+        with Path(path).open("rb") as f:
+            depth = f.read(25)[24]
+    elif im.format == "TIFF":
+        depth = max(im.tag_v2.get(258, (1,)))
+    if depth > 8 or im.mode[0] in "IF":
+        raise ValueError("Supply an 8-bit image. Convert deeper files first.")

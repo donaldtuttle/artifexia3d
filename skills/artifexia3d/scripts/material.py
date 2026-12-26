@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
-from files import new_file
+from files import new_file, require_8_bit
 
 
 def inspect(path):
@@ -88,6 +88,7 @@ def run(p):
     if not a.output or a.output.suffix != ".png" or not (a.tile or a.width):
         p.error("Supply --output new.png and --tile or --width N")
     with Image.open(a.source) as src:
+        require_8_bit(src, a.source)
         im = ImageOps.exif_transpose(src).convert("RGBA")
     if a.width:
         h = max(1, round(a.width * im.height / im.width))

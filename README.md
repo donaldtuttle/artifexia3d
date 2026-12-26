@@ -130,7 +130,14 @@ python3 -B -m unittest discover -s tests -v
 The [test suite](tests) checks GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.0.2 and upgrade notes</summary>
+<summary>Version 1.0.3 and upgrade notes</summary>
+
+**1.0.3**
+
+- **Fractal terrain has natural ridges and valleys.** It replaces the woven, grid-like pattern of earlier versions. The same seed now gives a different landform, so keep existing exports if a scene depends on them. Physical width is unchanged. Relief is lower, and each export varies with its seed.
+- WAV files with more than one audio chunk, or audio that ends partway through a sample, are rejected.
+- `material.py` rejects images deeper than 8 bits per channel. Convert them in a color-managed application first.
+- If the HDR or its PNG preview cannot be saved, neither file is left behind.
 
 **1.0.2**
 

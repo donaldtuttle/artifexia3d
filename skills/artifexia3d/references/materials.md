@@ -2,7 +2,7 @@
 
 ## Prepare the input
 
-For photos, check that the swatch fills the frame and flag strong directional light, perspective and highlights. For an already-approved image, skip new image generation. Keep current pixels unless a transformation is requested. Use a descriptive copy name for camera IDs. For resizing or tiling, work on a derivative.
+For photos, check that the swatch fills the frame and flag strong directional light, perspective and highlights. For an already-approved image, skip new image generation. Keep current pixels unless a transformation is requested. Use a descriptive copy name for camera IDs. For resizing or tiling, work on a derivative. material.py and maps.py take 8-bit images. Convert deeper files in a color-managed application first.
 
 ```sh
 python3 -B scripts/material.py /path/to/project/linen.png --tile --width 2048 --output /path/to/project/repeatable.png
