@@ -30,4 +30,4 @@ python3 scripts/studio.py studio softbox.hdr --size 2000 --rotate 25 --ev -1
 
 Generate an equirectangular RGBE environment with warm key, cool fill and narrow rim. Use the HDR for illumination and the tone-mapped sibling PNG for review. Width must be even. Rotation is degrees and EV adjusts radiance in stops. Check the horizontal seam, horizon and poles. In a renderer inspect a chrome sphere for panel placement and a gray sphere for illumination. Rotate to define the silhouette before adjusting exposure.
 
-For a scenic environment concept, use a 2:1 equirectangular composition, level horizon, continuous azimuth and clear zenith and nadir. Describe light direction, softness and color separately from scenery. A generated display image alone does not contain measured HDR lighting. Keep a separate linear light rig if high contrast is required.
+For scenic concepts or a matching perspective plate use the environments and backplates workflow in SKILL.md. Pass the linear .hdr file to scripts/backplate.py to preserve the studio rig’s highlights.

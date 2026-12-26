@@ -1,12 +1,26 @@
 # ArtIfexia3D
 
-Build a material, a 3D sample and the studio lights to inspect it. ArtIfexia3D combines an agent skill with local Python tools for texture processing, procedural modeling and image-based lighting.
+Build a material, a 3D sample and an environment with a matching camera view. ArtIfexia3D combines an agent skill with local Python tools for texture processing, procedural modeling and image-based lighting.
 
-[View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [Material guide](skills/artifexia3d/references/materials.md) · [Procedural studio](skills/artifexia3d/references/studio.md)
+[View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [Material guide](skills/artifexia3d/references/materials.md) · [Procedural studio](skills/artifexia3d/references/studio.md) · [HDRI & Backplate](skills/artifexia3d/references/backplates.md)
 
 ```sh
 npx skills add donaldtuttle/artifexia3d --skill artifexia3d
 ```
+
+## HDRI & Backplate
+
+> Create a dawn panorama of an empty alpine overlook with a wide stone foreground. Give me a matching backplate for a product render using a 24 mm lens on a 36 mm sensor.
+
+Use a host image generator for scenic concepts or start with your own 2:1 panorama. The local projector samples the source directly. Change the lens or look around the same scene without regenerating the surroundings.
+
+| Input | Result |
+| --- | --- |
+| sRGB panorama (PNG or JPEG) | Clean perspective PNG, camera settings and a review sheet |
+| Linear Radiance panorama (.hdr) | The same outputs plus a linear RGBE backplate |
+| Either source with --check-only | Framing, horizon, seam and pole views with camera metadata |
+
+Backplates default to 2000 × 1000. Match another render size with --width and --height. A flat photograph can guide a new scene. It cannot supply unseen directions. A display-range concept cannot reproduce the radiance of a captured HDR environment.
 
 ## Try it
 
@@ -38,10 +52,15 @@ cd skills/artifexia3d
 python3 scripts/studio.py weave linen.png --seed 7
 # Inspect linen.png before deriving passes.
 python3 scripts/maps.py linen.png sample --preset fabric --wrap --workflow openpbr --glb pbr --layers sheen --relief-mm 0.3
-python3 scripts/studio.py studio softbox.hdr --rotate 35
+python3 scripts/studio.py studio softbox.hdr --size 4096 --rotate 35
+python3 scripts/backplate.py softbox.hdr view --yaw -10 --pitch 15 --hfov 90 --width 1024
 ```
 
 Use --help on each script for controls. The Python helpers run locally. Host agents may have their own data handling policies.
+
+## Backplate verification
+
+From the repository root run `python3 -B -m unittest discover -s tests -v`. Synthetic panoramas exercise projection across the wrap seam, camera tilt, known lens settings, pole sampling, color interpolation, exposure and HDR file handling. Use the review sheet for visual checks on real scenes. The workflow has not been validated inside KeyShot.
 
 ## Scope and verification
 

@@ -1,6 +1,6 @@
 ---
 name: artifexia3d
-description: Use ArtIfexia3D for material photos, PBR and OpenPBR texture sets, seamless swatches, KeyShot shader setup, U3M inspection, glTF and GLB exports, displaced OBJ surfaces, procedural patterns, QOFT-inspired geometry, audio-reactive torus models, and HDRI studio lighting.
+description: Use ArtIfexia3D for material photos, PBR and OpenPBR texture sets, seamless swatches, KeyShot shader setup, U3M inspection, glTF and GLB exports, displaced OBJ surfaces, procedural patterns, QOFT-inspired geometry, audio-reactive torus models, HDRI studio lighting, scenic 360 panoramas, matched perspective backplates, camera framing and environment seam checks.
 ---
 
 # ArtIfexia3D
@@ -9,8 +9,9 @@ description: Use ArtIfexia3D for material photos, PBR and OpenPBR texture sets, 
 
 Run commands relative to this skill with Python 3.10+, NumPy, SciPy and Pillow. Use absolute paths for user assets and new destinations. Use only the requested branches.
 
+- For HDRI & Backplate requests, scenic environments from text or reference photos, panorama quality checks, camera changes and matching product backgrounds, read [Environments and backplates](references/backplates.md) first. Use the same panorama for every matched view. Keep the texture approval workflow below specific to material swatches.
 - For PBR materials, swatch preparation, U3M and engine-specific handoff, read [Materials](references/materials.md). For a supplied texture, continue below.
-- For procedural textures, shapes, WAV-driven meshes, and lighting, read [Procedural studio](references/studio.md). A mesh or light can stand alone. Skip the photo workflow for these requests.
+- For procedural textures, shapes, WAV-driven meshes, and procedural studio lights, read [Procedural studio](references/studio.md). A mesh or light can stand alone. Skip the photo workflow for these requests.
 - For a 3D material sample, generate maps and select --glb pbr, --glb vertex or --obj per the materials guide. Use the requested physical dimensions and disclose defaults. Treat a swatch as a surface sample, never a reconstruction of hidden geometry.
 
 ## Start with the surface

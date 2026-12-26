@@ -7,6 +7,7 @@ from scipy import ndimage as nd
 from scipy.io import wavfile
 from PIL import Image
 from mesh import grid, export
+from radiance import write_hdr as rgbe
 
 tau = 2 * np.pi
 
@@ -99,23 +100,6 @@ def lighting(width, angle, exposure):
         panel = np.exp(-(x**8 + y**8)) * np.cos(lat[:, None]) ** 2
         frame += panel[:, :, None] * power * np.array(color)
     return frame * 2.0**exposure
-
-
-def rgbe(path, rgb):
-    # Radiance scanlines with literal packets for each channel.
-    h, w, _ = rgb.shape
-    with path.open("xb") as f:
-        f.write(f"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {h} +X {w}\n".encode())
-        for row in rgb:
-            _, exp = np.frexp(row.max(axis=1))
-            channels = np.column_stack(
-                [np.ldexp(row, 8 - exp[:, None]), exp + 128]
-            ).astype("uint8")
-            f.write(bytes([2, 2, w >> 8, w & 255]))
-            for channel in channels.T:
-                for j in range(0, w, 128):
-                    block = channel[j : j + 128]
-                    f.write(bytes([len(block)]) + block.tobytes())
 
 
 def main():
