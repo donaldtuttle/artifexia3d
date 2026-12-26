@@ -1,13 +1,21 @@
 ---
 name: artifexia3d
-description: Create PBR texture maps from material photos or approved generated swatches. Use for ArtIfexia3D, KeyShot material setup, OpenPBR layers, glTF ORM packing, height and normal map adjustments, or textile and leather look development.
+description: Use ArtIfexia3D for material photos, PBR and OpenPBR texture sets, seamless swatches, KeyShot shader setup, U3M inspection, glTF and GLB exports, displaced OBJ surfaces, procedural patterns, QOFT-inspired geometry, audio-reactive torus models, and HDRI studio lighting.
 ---
 
 # ArtIfexia3D
 
+## Choose a workflow
+
+Run commands relative to this skill with Python 3.10+, NumPy, SciPy and Pillow. Use absolute paths for user assets and new destinations. Use only the requested branches.
+
+- For PBR materials, swatch preparation, U3M and engine-specific handoff, read [Materials](references/materials.md). For a supplied texture, continue below.
+- For procedural textures, shapes, WAV-driven meshes, and lighting, read [Procedural studio](references/studio.md). A mesh or light can stand alone. Skip the photo workflow for these requests.
+- For a 3D material sample, generate maps and select --glb pbr, --glb vertex or --obj per the materials guide. Use the requested physical dimensions and disclose defaults. Treat a swatch as a surface sample, never a reconstruction of hidden geometry.
+
 ## Start with the surface
 
-- For a new texture from text, create only a straight-on base color swatch with even diffuse lighting, no baked highlights, shadows or perspective. Show it and wait for approval before deriving maps.
+- For a new texture from text, create only a square (unless specified otherwise), straight-on base color swatch with even diffuse lighting, no baked highlights, shadows or perspective. Show it and wait for approval before deriving maps.
 - For an uploaded texture and a request for maps, work directly from the current original. Preserve aspect, borders and resolution. Never reuse an earlier preview. Honor no-crop and pixel-preservation requests. Avoid altering the source.
 - Identify the target and material. Use core metallic/roughness for glTF or basic PBR. Use OpenPBR for layered surfaces. If the choice materially affects the result and is unclear, ask which workflow they want. Answer setup questions directly without generating files.
 
@@ -21,7 +29,7 @@ python3 scripts/maps.py swatch.png output --workflow core --detail auto --materi
 
 - Use 8-bit sRGB PNG or JPEG inputs. Treat the original color as a base color candidate. Identify residual lighting. Height from L* assumes bright areas are raised. Use --invert for recessed bright marks. Treat relief, AO, roughness and lobe masks as estimates. Never infer measured dimensions, IOR or composition from brightness.
 - Prefer --detail fine for weave and pores (Scharr), balanced for wood (Sobel 3), chunky for broad forms (Sobel 7). Auto uses Laplacian response. User choice wins. Reduce --strength for noisy relief. Inspect normal direction under grazing light when possible.
-- Use --material metal for bare metal only. Treat fabric, leather and painted surfaces as dielectric. For mixed surfaces replace the constant metalness with a verified mask and repack ORM. Use --roughness 0.18 as a starting point for patent leather or 0.75 for cloth. Use --workflow openpbr for additional candidate masks. Keep unused lobes off.
+- Use --material metal for bare metal only. Treat fabric, leather and painted surfaces as dielectric. For mixed surfaces use --metal-mask with a verified grayscale mask to repack ORM. Use --roughness 0.18 as a starting point for patent leather or 0.75 for cloth. Use --workflow openpbr for additional candidate masks. Keep unused lobes off.
 - For a single requested pass, deliver only that pass. For revisions reload the original and change only requested parameters. For seamless requests inspect a 2 by 2 repeat and resolve edge discontinuities before claiming seamless output.
 
 ## Connect and verify

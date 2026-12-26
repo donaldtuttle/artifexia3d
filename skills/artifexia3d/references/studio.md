@@ -1,0 +1,33 @@
+# Procedural studio
+
+## Build repeatable textures
+
+```sh
+python3 scripts/studio.py weave cloth.png --size 1024 --seed 41
+```
+
+Choose weave, marble or noise. Use the grayscale PNG as a base candidate or a relief input. Record the seed, pattern and size. Show a new base before deriving PBR passes. After approval, use maps.py with --wrap and inspect the repeat. To design a node graph, expose UV scale, phase and seed, separate color ramps from height, take normals from height, then route distinct responses to roughness, coat or fuzz. Keep shared coordinates consistent.
+
+## Generate and evolve forms
+
+```sh
+python3 scripts/studio.py fractal terrain.glb --seed 7 --distance 2 --phase 0.4 --size 192
+python3 scripts/studio.py cymatics plate.obj --phase 1.2
+python3 scripts/studio.py torus loop.glb --wav recording.wav --size 256
+```
+
+Choose a seeded multi-octave height field, a standing-wave interference surface or a closed torus. GLB stores vertex colors. OBJ stores position, UV and faces. The torus wraps indices with no duplicate seam. Split seam UVs before applying an image to that OBJ. Plate and terrain are open sheets. Verify manifoldness and thickness separately before printing.
+
+For QOFT-inspired art, use observer distance to attenuate amplitude by exp(-0.2 × distance). Phase is in radians. Hold seed and tessellation fixed to compare states. Treat this as a creative mapping. For a recursive form outside the presets, define a base primitive, child transform, stopping depth and face budget before building. Check for degenerate faces and disconnected shells.
+
+For a supplied WAV, downmix channels and sample a smoothed peak envelope around the torus. Geometry reflects amplitude. No audio is embedded. For animation, keep topology and camera fixed, vary phase or observer distance per frame, and render with a compatible renderer. WAV mode uses the recording instead of phase modulation. Verify frame continuity and loop endpoints before delivering a movie.
+
+## Light the scene
+
+```sh
+python3 scripts/studio.py studio softbox.hdr --size 2000 --rotate 25 --ev -1
+```
+
+Generate an equirectangular RGBE environment with warm key, cool fill and narrow rim. Use the HDR for illumination and the tone-mapped sibling PNG for review. Width must be even. Rotation is degrees and EV adjusts radiance in stops. Check the horizontal seam, horizon and poles. In a renderer inspect a chrome sphere for panel placement and a gray sphere for illumination. Rotate to define the silhouette before adjusting exposure.
+
+For a scenic environment concept, use a 2:1 equirectangular composition, level horizon, continuous azimuth and clear zenith and nadir. Describe light direction, softness and color separately from scenery. A generated display image alone does not contain measured HDR lighting. Keep a separate linear light rig if high contrast is required.

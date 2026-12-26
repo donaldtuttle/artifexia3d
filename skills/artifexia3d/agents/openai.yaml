@@ -1,4 +1,4 @@
 interface:
   display_name: "ArtIfexia3D"
-  short_description: "Build PBR texture sets and map them to 3D materials"
-  default_prompt: "Use $artifexia3d to turn my material photo into a KeyShot texture set with a labeled preview."
+  short_description: "Create PBR materials, procedural meshes and HDR lighting"
+  default_prompt: "Use $artifexia3d to turn my swatch into a textured GLB and create a matching HDR studio light rig."
