@@ -1,12 +1,12 @@
 # ArtIfexia3D
 
-**ArtIfexia3D is an AI agent skill for 3D product visualization.** Ask for a material, a model or a lighting setup in plain language. The skill guides your agent through the work and gives it local Python tools to produce files you can edit in your 3D application.
+**ArtIfexia3D is an AI agent skill for 3D product visualization.** It pairs natural-language instructions with local Python tools to create editable materials, 3D models, studio lighting and matching backgrounds.
 
 [Install](#install-or-update) · [Run the demo](#run-from-a-checkout) · [View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [MIT license](LICENSE)
 
-> I photographed a 240 mm wide piece of upholstery. Keep the full swatch. Give me a 2 × 2 repeat preview, an OpenPBR texture set and a 3D sample with a little sheen.
+> Use this photo of a 240 mm wide upholstery swatch. Keep the full frame. Create a 2 × 2 repeat preview, an OpenPBR texture set and a 3D sample with a little sheen.
 
-You get editable texture maps, a labeled preview and a textured GLB you can orbit in a 3D viewer. Check the repeat first. A stripe that looks fine on one swatch can form a visible grid across a whole chair.
+The output includes editable texture maps, a labeled preview and a textured GLB for inspection in a 3D viewer. The repeat preview reveals whether a stripe that looks fine on one swatch forms a distracting grid across a whole chair.
 
 | Base color | Tangent-space normal | Packed ORM |
 | :---: | :---: | :---: |
@@ -23,13 +23,13 @@ You get editable texture maps, a labeled preview and a textured GLB you can orbi
 
 ## Why it matters
 
-> Can we make the fabric less glossy and see a tighter shot?
+> Make the fabric less glossy and frame a tighter shot. Keep the weave, scale and lighting unchanged.
 
-Adjust the roughness map to change the finish while keeping the weave and scale. Project a narrower view from the same panorama to change the framing while keeping the surroundings. The next artist can pick up the maps, model, lighting and camera settings and reproduce the shot.
+An artist can increase roughness to soften the highlights and project a narrower view from the original panorama. The same weave, physical scale and lighting carry over to the new shot. The maps, model and camera settings give the next artist a reproducible starting point.
 
 ## What it does
 
-| Start with | What you can make |
+| Input | Output |
 | --- | --- |
 | An evenly lit swatch photo | Physically based rendering (PBR) maps, a tiling preview and a ZIP. OpenPBR adds masks for coat, fuzz and other layers. |
 | A texture and a physical width | A textured or vertex-color GLB, or a UV-mapped OBJ with separate textures. Displacement gives the surface real depth. |
@@ -43,35 +43,35 @@ Adjust the roughness map to change the finish while keeping the weave and scale.
 
 ## Install or update
 
-Use Node.js with `npx` to install the skill in your project. Choose your agent when prompted.
+Use Node.js with `npx` to install the skill in the project. Choose the target agent when prompted.
 
 ```sh
 npx skills add donaldtuttle/artifexia3d --skill artifexia3d
 ```
 
-Activate the **Python 3.10+** virtual environment your agent will use and install the dependencies.
+Activate the **Python 3.10+** virtual environment used by the agent and install the dependencies.
 
 ```sh
 python3 -m pip install pillow numpy scipy
 ```
 
-On Windows, use `python` if your environment does not provide `python3`. Start a fresh agent session after installation. To update a project install, run `npx skills update artifexia3d -p`. For a global install, use `-g` instead.
+On Windows, use `python` if the environment does not provide `python3`. Start a fresh agent session after installation. To update a project install, run `npx skills update artifexia3d -p`. For a global install, use `-g` instead.
 
 ## Try it
 
 **Review a textile for KeyShot**
 
-> Inspect both sides of this U3M file. Flag missing textures and show me where to connect the available maps in KeyShot. Preserve the scale and rotation recorded for each side.
+> Inspect both sides of this U3M file. Flag missing textures and explain where to connect the available maps in KeyShot. Preserve the scale and rotation recorded for each side.
 
 **Build a form from sound**
 
-> Turn this WAV into a closed torus. Use 256 samples around the ring. Export a vertex-color GLB and tell me where the loudest passage appears.
+> Turn this WAV into a closed torus. Use 256 samples around the ring. Export a vertex-color GLB and identify where the loudest passage appears.
 
 ### HDRI & Backplate
 
 > Use this panorama to make two 2000 × 2000 backplates. Use a 24 mm lens for the wide shot and a 50 mm lens for the detail, both on a 36 mm sensor. Keep the camera level and report whether the source has enough detail for each shot.
 
-A **backplate** is the flat background behind your rendered product. ArtIfexia3D projects it from the same panorama you use for lighting and reflections. Pan, tilt or change focal length from a fixed viewpoint. Moving across the room requires a new capture or a 3D scene.
+A **backplate** is the flat background behind a rendered product. ArtIfexia3D projects it from the same panorama used for lighting and reflections. The camera can pan, tilt or change focal length from a fixed viewpoint. Moving across the room requires a new capture or a 3D scene.
 
 ![Studio panorama with a mint outline around the selected view, its perspective projection and checks of the seam and both poles](docs/examples/softbox-review.png)
 
@@ -81,7 +81,7 @@ Use a full 2:1 equirectangular PNG, JPEG or Radiance `.hdr`. HDR input also prod
 
 ## Run from a checkout
 
-You can try the tools without an agent or a source photo. Install the Python dependencies above, then run this in a POSIX shell from the repository root. The demo writes to a fresh temporary directory.
+The demo runs without an agent or a source photo. Install the Python dependencies above, then run this in a POSIX shell from the repository root. The demo writes to a fresh temporary directory.
 
 ```sh
 scripts="$PWD/skills/artifexia3d/scripts"
@@ -100,7 +100,7 @@ python3 -B "$scripts/backplate.py" "$demo/softbox.hdr" "$demo/view" --yaw -10 --
 | `sample/repeat.png` | Look for seams where the four copies meet. |
 | `sample/linen.glb` | Orbit the 240 mm swatch and check the raised threads under grazing light. |
 | `sample/linen_maps.zip` | Unpack the individual maps, labeled preview, repeat preview and GLB. |
-| `softbox.hdr` | Load the lighting in your renderer. Use `softbox.png` for a quick preview. |
+| `softbox.hdr` | Load the lighting in the renderer. Use `softbox.png` for a quick preview. |
 | `view/review.png` | Check the framing against the panorama. Use `view/camera.json` to match the camera and `view/backplate.png` or `view/backplate.hdr` as the background. |
 
 The mesh already carries the weave, so `--strength 0` prevents shading the same relief twice. To reproduce the normal map pictured above, omit both `--relief-mm 0.3` and `--strength 0`, and choose a fresh output folder.
@@ -115,9 +115,10 @@ Godot 4.8 imported the three samples. A CPU calculation applied the same directi
 
 ## Scope and verification
 
-- **Material accuracy.** A photo gives you a starting point. Lighting in the photo can affect estimated height and roughness. Supply a known physical width and use measured maps when accuracy matters.
-- **Renderer setup.** The skill guides KeyShot, MaterialX and USD connections. You assemble the scene and render in your chosen application. The workflow has not been validated inside KeyShot.
-- **Local processing.** The Python tools run locally. Check your agent’s data handling settings before sharing client assets.
+- **Material accuracy.** Lighting in a source photo can affect estimated height and roughness. Supply a known physical width and use measured maps when accuracy matters.
+- **KeyShot workflows.** The material, lighting and backplate workflows were tested in KeyShot before the repository was created. ArtIfexia3D prepares the assets and provides setup guidance. Scene assembly and rendering take place in KeyShot.
+- **Other formats.** The material guide covers shader connections for MaterialX and USD Preview Surface.
+- **Local processing.** The Python tools run locally. Check the agent’s data handling settings before sharing client assets.
 
 Run the tests from the repository root.
 
@@ -132,7 +133,7 @@ The [test suite](tests) checks GLB lighting direction, WAV peaks, small swatches
 
 Re-export WAV tori to use the loudest sample across channels in each segment. U3M inspection now includes image paths regardless of extension. Failed map exports leave no partial output folder. Scripts report invalid input with exit code 2.
 
-If you used an unversioned copy, re-export PBR GLBs from the original inputs and remove any green-channel flip added to compensate for inverted relief. Standalone PNGs, vertex-color GLBs and OBJs were unaffected by the tangent correction.
+For assets made with an unversioned copy, re-export PBR GLBs from the original inputs and remove any green-channel flip added to compensate for inverted relief. Standalone PNGs, vertex-color GLBs and OBJs were unaffected by the tangent correction.
 
 </details>
 
