@@ -130,7 +130,13 @@ python3 -B -m unittest discover -s tests -v
 The [test suite](tests) checks GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.0.4 and upgrade notes</summary>
+<summary>Version 1.0.5 and upgrade notes</summary>
+
+**1.0.5**
+
+- `material.py` rejects SGI, JPEG 2000 and AVIF images deeper than 8 bits per channel. It used to reduce them to 8-bit without a message. Convert them in a color-managed application first. Other formats, such as HDR DDS textures, are not checked.
+- WAV files with an extensible format header that is too short are rejected. They could hide missing audio or a second audio chunk.
+- Valid 8-bit images and valid recordings give the same output as before.
 
 **1.0.4**
 
