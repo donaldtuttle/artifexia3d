@@ -38,6 +38,15 @@ def png(x):
     return Image.fromarray(np.rint(255 * np.clip(x, 0, 1)).astype("uint8"))
 
 
+def preview(im, width, height):
+    # Some Pillow versions can round the short edge of a thin strip to zero.
+    if im.width * height > im.height * width:
+        height = max(1, round(im.height / im.width * width))
+    else:
+        width = max(1, round(im.width / im.height * height))
+    return im.resize((width, height), Image.Resampling.BICUBIC)
+
+
 def run(p):
     p.add_argument("source", type=Path)
     p.add_argument("out", type=Path)
@@ -185,14 +194,14 @@ def run(p):
                 path = out / (stem + "_" + key + ".png")
                 im.save(path)
                 z.write(path, path.name)
-                thumb = ImageOps.contain(im, (228, 184))
+                thumb = preview(im, 228, 184)
                 x, y = i % 3 * 240, i // 3 * 220
                 grid.paste(
                     thumb, (x + 120 - thumb.width // 2, y + 96 - thumb.height // 2)
                 )
                 draw.text((x + 8, y + 194), key, fill="white")
             if a.wrap:
-                tile = ImageOps.contain(rgb, (512, 512))
+                tile = preview(rgb, 512, 512)
                 repeat = Image.new("RGB", (2 * tile.width, 2 * tile.height))
                 for x in (0, tile.width):
                     for y in (0, tile.height):

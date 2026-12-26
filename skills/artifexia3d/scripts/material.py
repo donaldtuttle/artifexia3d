@@ -38,12 +38,17 @@ def inspect(path):
             status = "external or unsafe"
             if (
                 ":" not in local
+                and "\x00" not in local
                 and not local.startswith("/")
                 and ".." not in local.split("/")
             ):
-                file = (root / local).resolve()
-                if root in file.parents:
-                    status = "present" if file.is_file() else "missing"
+                try:
+                    file = (root / local).resolve()
+                    if root in file.parents:
+                        status = "present" if file.is_file() else "missing"
+                except (OSError, RuntimeError, ValueError):
+                    # A malformed path or symlink loop must not hide other textures.
+                    status = "external or unsafe"
             report["textures"][value] = status
 
     for side in ("front", "back"):

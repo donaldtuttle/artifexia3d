@@ -21,7 +21,11 @@ npx skills update artifexia3d -p
 
 **Upgrading from an unversioned copy?** Re-export older PBR GLBs from the original inputs. Remove any green-channel flip you added to compensate for inverted relief. Standalone PNGs, vertex-color GLBs and OBJs are unaffected by that fix. [See the lighting comparison](#pbr-glb-relief-check).
 
-**New in 1.0.1:** WAV-driven tori follow every peak in the recording, on every channel. Re-export older ones to pick this up. U3M reports list every image path. Failed map exports leave no partial folder, and invalid input gives a short error.
+**New in 1.0.1**
+
+- Re-export WAV-driven tori to use the loudest sample across all channels in each segment. The radius follows the smoothed peaks.
+- U3M reports include image paths regardless of extension. Failed map exports leave no partial output folder.
+- If you automate the scripts, handle exit code 2 for invalid input. Earlier versions returned 1 for some of these errors.
 
 ## HDRI & Backplate
 

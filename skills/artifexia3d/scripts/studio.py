@@ -2,6 +2,7 @@
 
 import argparse
 import struct
+import warnings
 from pathlib import Path
 import numpy as np
 from scipy import ndimage as nd
@@ -39,9 +40,17 @@ def texture(kind, n, seed):
 
 def waveform(path, n):
     try:
-        _, v = wavfile.read(path)
-    except (EOFError, struct.error) as exc:
+        with warnings.catch_warnings():
+            # SciPy can return partial samples on EOF. Allow unrelated metadata warnings.
+            warnings.filterwarnings(
+                "error", r"Reached EOF prematurely", wavfile.WavFileWarning
+            )
+            _, v = wavfile.read(path)
+    except (EOFError, struct.error, wavfile.WavFileWarning) as exc:
         raise ValueError("Truncated WAV file") from exc
+    except (ZeroDivisionError, UnboundLocalError, TypeError) as exc:
+        # SciPy can fail on a zero channel count, missing chunks or invalid dtype.
+        raise ValueError("Invalid WAV header") from exc
     unsigned = v.dtype == np.uint8
     v = v.astype(float) - (128 if unsigned else 0)
     if not len(v) or not np.isfinite(v).all():
@@ -50,7 +59,8 @@ def waveform(path, n):
     v = abs(v)
     if v.ndim == 2:
         v = v.max(1)
-    starts = np.linspace(0, len(v), n, endpoint=False).astype(int)
+    # Keep exact boundaries without overflowing 32-bit platform integers.
+    starts = np.arange(n, dtype=np.int64) * len(v) // n
     envelope = np.maximum.reduceat(v, starts)
     return nd.gaussian_filter1d(envelope, 1, mode="wrap") / max(envelope.max(), 1e-12)
 

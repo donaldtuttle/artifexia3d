@@ -45,6 +45,30 @@ class TestTools(unittest.TestCase):
             v[segment * count // n + 3000] = -30000
             self.assertEqual(int(self.wave(v, n).argmax()), segment)
 
+    def test_waveform_respects_exact_segment_boundaries(self):
+        # Segment 11 of 33 starts exactly one third of the way through.
+        for frame, expected in [(14699, 10), (14700, 11)]:
+            v = np.zeros(44100, "int16")
+            v[frame] = -32768
+            self.assertEqual(int(self.wave(v, 33).argmax()), expected)
+
+    def test_damaged_wav_does_not_export_a_torus(self):
+        source = self.dir / "bad.wav"
+        wavfile.write(source, 8000, np.arange(120, dtype="int16"))
+        pcm = source.read_bytes()
+        for reason, data in [
+            ("short data", pcm[:-32]),
+            ("no channels", pcm[:22] + bytes(2) + pcm[24:]),
+            ("no chunks", b"RIFF" + (4).to_bytes(4, "little") + b"WAVE"),
+        ]:
+            with self.subTest(reason=reason):
+                source.write_bytes(data)
+                dest = self.dir / f"{reason}.glb"
+                result = self.run_tool("studio.py", "torus", dest, "--wav", source)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertFalse(dest.exists())
+
     def test_waveform_keeps_opposite_phase_stereo(self):
         v = (20000 * np.sin(np.arange(44100) / 9)).astype("int16")
         np.testing.assert_allclose(
@@ -63,6 +87,16 @@ class TestTools(unittest.TestCase):
         )  # fmt: skip
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue((self.dir / "out/swatch.glb").is_file())
+
+    def test_thin_swatches_keep_nonzero_preview_dimensions(self):
+        for i, size in enumerate([(1024, 1), (1, 1024)]):
+            with self.subTest(size=size):
+                Image.new("RGB", size).save(self.dir / "strip.png")
+                dest = self.dir / f"strip{i}"
+                result = self.run_tool("maps.py", "strip.png", dest, "--wrap")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                with Image.open(dest / "repeat.png") as repeat:
+                    self.assertEqual(repeat.size, tuple(max(2, d) for d in size))
 
     def test_failed_map_export_leaves_nothing_behind(self):
         code = (
@@ -88,6 +122,16 @@ class TestTools(unittest.TestCase):
         r = self.run_tool("material.py", "x.u3m")
         self.assertEqual(r.returncode, 0, r.stderr)
         expected = {p: "missing" for p in paths} | {"a.png": "present"}
+        self.assertEqual(json.loads(r.stdout)["textures"], expected)
+
+    def test_u3m_unsafe_references_do_not_hide_other_textures(self):
+        unsafe = ["../outside.png", "https://example.org/a", "bad\x00path"]
+        refs = [{"path": name} for name in unsafe + ["local.ktx2"]]
+        (self.dir / "tex.u3m").write_text(json.dumps({"back": {"images": refs}}))
+        r = self.run_tool("material.py", "tex.u3m")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        expected = dict.fromkeys(unsafe, "external or unsafe")
+        expected["local.ktx2"] = "missing"
         self.assertEqual(json.loads(r.stdout)["textures"], expected)
 
     def test_bad_input_gives_a_short_error(self):
