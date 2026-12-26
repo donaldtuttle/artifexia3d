@@ -4,7 +4,7 @@ license: MIT
 compatibility: Python 3.10+ with Pillow, NumPy and SciPy for the local scripts.
 metadata:
   version: "1.0.1"
-description: Use ArtIfexia3D for material photos, PBR and OpenPBR texture sets, seamless swatches, KeyShot shader setup, U3M inspection, glTF and GLB exports, displaced OBJ surfaces, procedural patterns, QOFT-inspired geometry, audio-reactive torus models, HDRI studio lighting, scenic 360 panoramas, matched perspective backplates, camera framing and environment seam checks.
+description: Use ArtIfexia3D for material photos, PBR and OpenPBR texture sets, seamless swatches, KeyShot shader setup, U3M inspection, glTF and GLB exports, displaced OBJ surfaces, procedural weave, marble and noise patterns, procedural 3D meshes such as fractal terrain and cymatic plates, QOFT-inspired geometry, audio-reactive torus models, HDRI studio lighting, scenic 360 panoramas, matched perspective backplates, camera framing and environment seam checks.
 ---
 
 # ArtIfexia3D
@@ -17,7 +17,7 @@ Run scripts from this skill directory with Python 3.10 or newer. If dependencies
 python3 -m pip install pillow numpy scipy
 ```
 
-On Windows, use `python` in the activated environment if `python3` is unavailable. Use absolute paths for user assets and fresh destinations.
+On Windows, use `python` in the activated environment if `python3` is unavailable. Use absolute paths for user assets and fresh destinations. In the examples, replace `/path/to/project` with the user's project folder. Never write outputs into this skill directory. The -B flag keeps Python caches out of it.
 
 ## Choose a workflow
 
@@ -25,7 +25,7 @@ Use only the requested branches.
 
 - For HDRI & Backplate requests, scenic environments from text or reference photos, panorama quality checks, camera changes and matching product backgrounds, read [Environments and backplates](references/backplates.md) first. Use the same panorama for every matched view. Keep the texture approval workflow below specific to material swatches.
 - For PBR materials, swatch preparation, U3M and engine-specific handoff, read [Materials](references/materials.md). For a supplied texture, continue below.
-- For procedural textures, shapes, WAV-driven meshes, and procedural studio lights, read [Procedural studio](references/studio.md). A mesh or light can stand alone. Skip the photo workflow for these requests.
+- For procedural textures, shapes, WAV-driven meshes, and procedural studio lights, read [Procedural studio](references/studio.md). A mesh or light can stand alone. Skip the photo workflow for these requests. Generate fractal terrain, cymatic plates, tori, weave, marble, noise and studio lights with scripts/studio.py, and adjust its options to fit the request. Write a separate generator only when the user asks for something the script cannot produce, and say so.
 - For a 3D material sample, generate maps and select --glb pbr, --glb vertex or --obj per the materials guide. Use the requested physical dimensions and disclose defaults. Treat a swatch as a surface sample, never a reconstruction of hidden geometry.
 
 ## Start with the surface
@@ -39,7 +39,7 @@ Use only the requested branches.
 Use the bundled Python helper from the installed skill directory with NumPy, SciPy and Pillow available. Use a fresh output folder. Run only when image processing is permitted.
 
 ```sh
-python3 scripts/maps.py swatch.png output --workflow core --detail auto --material dielectric
+python3 -B scripts/maps.py /path/to/project/swatch.png /path/to/project/output --workflow core --detail auto --material dielectric
 ```
 
 - Use 8-bit sRGB PNG or JPEG inputs. Treat the original color as a base color candidate. Identify residual lighting. Height from L* assumes bright areas are raised. Use --invert for recessed bright marks. Treat relief, AO, roughness and lobe masks as estimates. Never infer measured dimensions, IOR or composition from brightness.

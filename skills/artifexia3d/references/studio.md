@@ -3,7 +3,7 @@
 ## Build repeatable textures
 
 ```sh
-python3 scripts/studio.py weave cloth.png --size 1024 --seed 41
+python3 -B scripts/studio.py weave /path/to/project/cloth.png --size 1024 --seed 41
 ```
 
 Choose weave, marble or noise. Use the grayscale PNG as a base candidate or a relief input. Record the seed, pattern and size. Show a new base before deriving PBR passes. After approval, use maps.py with --wrap and inspect the repeat. To design a node graph, expose UV scale, phase and seed, separate color ramps from height, take normals from height, then route distinct responses to roughness, coat or fuzz. Keep shared coordinates consistent.
@@ -11,12 +11,12 @@ Choose weave, marble or noise. Use the grayscale PNG as a base candidate or a re
 ## Generate and evolve forms
 
 ```sh
-python3 scripts/studio.py fractal terrain.glb --seed 7 --distance 2 --phase 0.4 --size 192
-python3 scripts/studio.py cymatics plate.obj --phase 1.2
-python3 scripts/studio.py torus loop.glb --wav recording.wav --size 256
+python3 -B scripts/studio.py fractal /path/to/project/terrain.glb --seed 7 --distance 2 --phase 0.4 --size 192
+python3 -B scripts/studio.py cymatics /path/to/project/plate.obj --phase 1.2
+python3 -B scripts/studio.py torus /path/to/project/loop.glb --wav /path/to/project/recording.wav --size 256
 ```
 
-Choose a seeded multi-octave height field, a standing-wave interference surface or a closed torus. GLB stores vertex colors. OBJ stores position, UV and faces. The torus wraps indices with no duplicate seam. Split seam UVs before applying an image to that OBJ. Plate and terrain are open sheets. Verify manifoldness and thickness separately before printing.
+Choose a seeded multi-octave height field, a standing-wave interference surface or a closed torus. GLB stores vertex colors. OBJ stores position, UV and faces. The torus wraps indices with no duplicate seam. Split seam UVs before applying an image to that OBJ. Plate and terrain are open sheets that lie flat, with height on +Y as in glTF. In a Z-up application, check the import axis for OBJ files. Verify manifoldness and thickness separately before printing.
 
 For QOFT-inspired art, use observer distance to attenuate amplitude by exp(-0.2 × distance). Phase is in radians. Hold seed and tessellation fixed to compare states. Treat this as a creative mapping. For a recursive form outside the presets, define a base primitive, child transform, stopping depth and face budget before building. Check for degenerate faces and disconnected shells.
 
@@ -25,7 +25,7 @@ For a supplied WAV, the torus follows a smoothed peak envelope. Each segment use
 ## Light the scene
 
 ```sh
-python3 scripts/studio.py studio softbox.hdr --size 2000 --rotate 25 --ev -1
+python3 -B scripts/studio.py studio /path/to/project/softbox.hdr --size 2000 --rotate 25 --ev -1
 ```
 
 Generate an equirectangular RGBE environment with warm key, cool fill and narrow rim. Use the HDR for illumination and the tone-mapped sibling PNG for review. Width must be even. Rotation is degrees and EV adjusts radiance in stops. Check the horizontal seam, horizon and poles. In a renderer inspect a chrome sphere for panel placement and a gray sphere for illumination. Rotate to define the silhouette before adjusting exposure.

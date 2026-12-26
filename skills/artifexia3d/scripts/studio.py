@@ -8,6 +8,7 @@ import numpy as np
 from scipy import ndimage as nd
 from scipy.io import wavfile
 from PIL import Image
+from files import new_file
 from mesh import grid, export
 from radiance import write_hdr as rgbe
 
@@ -38,8 +39,43 @@ def texture(kind, n, seed):
     return Image.fromarray(np.uint8(255 * z)).convert("RGB")
 
 
+def check_wav(path):
+    """Reject headers that disagree with the audio. SciPy reads such files silently."""
+    with open(path, "rb") as f:
+        end = f.seek(0, 2)
+        f.seek(0)
+        riff = f.read(12)
+        order = ">" if riff[:4] == b"RIFX" else "<"
+        long_size = None
+        while len(head := f.read(8)) == 8:
+            name, size = head[:4], struct.unpack(order + "I", head[4:])[0]
+            start = f.tell()
+            if name == b"ds64":
+                long_size = struct.unpack("<8xQ", f.read(16))[0]
+            elif name == b"fmt ":
+                kind, channels, align, bits = struct.unpack(
+                    order + "HH8xHH", f.read(16)
+                )
+                need = (bits + 7) // 8
+                width = align / channels
+                # Check PCM, float and extensible. SciPy names other formats itself.
+                # 24-bit samples may be stored in 32-bit containers.
+                if kind in (1, 3, 0xFFFE) and (
+                    not need or (width != need and (need, width) != (3, 4))
+                ):
+                    raise ValueError("WAV block size does not match its sample format")
+            elif name == b"data":
+                if riff[:4] == b"RF64" and long_size is not None:
+                    size = long_size
+                if size > end - start:
+                    raise ValueError("Truncated WAV file")
+                return
+            f.seek(start + size + size % 2)
+
+
 def waveform(path, n):
     try:
+        check_wav(path)
         with warnings.catch_warnings():
             # SciPy can return partial samples on EOF. Allow unrelated metadata warnings.
             warnings.filterwarnings(
@@ -96,7 +132,9 @@ def shape(kind, n, seed, distance, phase, wav):
             / 1.7**i
             for i in range(min(7, int(np.log2(n)) - 1))
         )
-    return grid(0.1 * x, 0.1 * y, 0.012 * z * focus)
+    # Lay the sheet flat with height on +Y, the up axis in glTF.
+    pos, faces, uv = grid(0.1 * x, 0.1 * y, 0.012 * z * focus)
+    return np.stack([pos[:, 0], pos[:, 2], -pos[:, 1]], 1), faces, uv
 
 
 def lighting(width, angle, exposure):
@@ -132,7 +170,7 @@ def run(p):
     p.add_argument("--ev", type=float, default=0)
     a = p.parse_args()
     out = a.output
-    if out.exists() or (a.wav and a.kind != "torus"):
+    if out.exists() or out.is_symlink() or (a.wav and a.kind != "torus"):
         p.error("Choose a fresh path and use WAV only with torus")
     if a.kind == "studio":
         n = a.size or 2000
@@ -143,23 +181,28 @@ def run(p):
             or not 64 <= n <= 4096
             or not -16 <= a.ev <= 16
             or preview.exists()
+            or preview.is_symlink()
         ):
             p.error("Use .hdr, even width 64..4096, EV +/-16 and a free PNG sibling")
         frame = lighting(n, a.rotate, a.ev)
-        rgbe(out, frame)
-        Image.fromarray(np.uint8(255 * (frame / (1 + frame)) ** (1 / 2.2))).save(
-            preview
-        )
+        # Keep both files or neither.
+        with new_file(preview) as f:
+            tone = np.uint8(255 * (frame / (1 + frame)) ** (1 / 2.2))
+            Image.fromarray(tone).save(f, format="PNG")
+            rgbe(out, frame)
     elif a.kind in ("weave", "noise", "marble"):
         n = a.size or 512
         if out.suffix != ".png" or not 64 <= n <= 4096:
             p.error("Choose a PNG at 64..4096 px")
-        texture(a.kind, n, a.seed).save(out)
+        image = texture(a.kind, n, a.seed)
+        with new_file(out) as f:
+            image.save(f, format="PNG")
     else:
         n = a.size or 128
         if not 16 <= n <= 512 or not a.distance >= 0:
             p.error("Choose 16..512 samples and nonnegative distance")
-        export(out, shape(a.kind, n, a.seed, a.distance, a.phase, a.wav))
+        mesh = shape(a.kind, n, a.seed, a.distance, a.phase, a.wav)
+        export(out, mesh, up=2 if a.kind == "torus" else 1)
 
 
 def main():
@@ -168,6 +211,8 @@ def main():
         run(p)
     except (OSError, ValueError) as exc:
         p.error(str(exc))
+    except MemoryError:
+        p.error("Not enough memory for this input")
 
 
 if __name__ == "__main__":

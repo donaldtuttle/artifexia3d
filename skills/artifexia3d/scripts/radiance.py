@@ -5,6 +5,8 @@ from pathlib import Path
 
 import numpy as np
 
+from files import new_file
+
 
 def _size(h, w):
     if not (0 < h <= 16384 and 0 < w <= 16384 and h * w <= 40_000_000):
@@ -83,7 +85,7 @@ def write_hdr(path: Path, rgb) -> None:
     _size(h, w)
     if not (float(rgb.min()) >= 0 and float(rgb.max()) < 2.0**127):
         raise ValueError("HDR samples must be finite, nonnegative and below 2**127")
-    with Path(path).open("xb") as f:
+    with new_file(path) as f:
         f.write(f"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {h} +X {w}\n".encode())
         for row in rgb:
             row = row.astype(np.float64)

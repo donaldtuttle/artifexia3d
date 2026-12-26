@@ -2,11 +2,19 @@
 
 import json
 import re
+import shlex
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
+
+try:
+    import resource
+except ImportError:  # Windows
+    resource = None
 
 import numpy as np
 from PIL import Image
@@ -14,7 +22,15 @@ from scipy.io import wavfile
 
 ROOT = Path(__file__).resolve().parents[1] / "skills/artifexia3d"
 sys.path.insert(0, str(ROOT / "scripts"))
-from studio import waveform
+from studio import check_wav, waveform
+
+
+def riff(audio, claimed=None, channels=1, align=2, bits=16):
+    """Build a WAV whose RIFF size always matches the file, whatever the chunks claim."""
+    fmt = struct.pack("<IHHIIHH", 16, 1, channels, 8000, 8000 * align, align, bits)
+    size = struct.pack("<I", len(audio) if claimed is None else claimed)
+    body = b"WAVEfmt " + fmt + b"data" + size + audio
+    return b"RIFF" + struct.pack("<I", len(body)) + body
 
 
 class TestTools(unittest.TestCase):
@@ -174,6 +190,151 @@ class TestTools(unittest.TestCase):
                 r"^python3 .*--relief-mm.*$", doc.read_text("utf-8"), re.M
             ):
                 self.assertIn("--strength 0", line, doc.name)
+
+    def assert_clean_error(self, result, *absent):
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertIn(": error: ", result.stderr)
+        for path in absent:
+            self.assertFalse(path.exists() or path.is_symlink(), path.name)
+
+    def test_wav_data_chunk_must_match_its_header(self):
+        pcm = np.arange(4000, dtype="<i2").tobytes()
+        ds64 = b"ds64" + struct.pack("<IQQQI", 28, 2**62, 2**62, 2**61, 0)
+        huge = riff(pcm, claimed=0xFFFFFFFF)
+        rf64 = b"RF64" + b"\xff" * 4 + b"WAVE" + ds64
+        for reason, data in [
+            ("missing audio", riff(pcm[:1600], claimed=len(pcm))),
+            ("stereo in a mono block", riff(pcm, channels=2, align=2)),
+            ("sample wider than block", riff(pcm, align=1)),
+            ("no bit depth", riff(pcm, bits=0)),
+            ("oversized RF64", rf64 + huge[12:]),
+            ("RF64 sizes disagree", rf64 + riff(pcm)[12:]),
+        ]:
+            with self.subTest(reason=reason):
+                (self.dir / "bad.wav").write_bytes(data)
+                r = self.run_tool("studio.py", "torus", "t.glb", "--wav", "bad.wav")
+                self.assert_clean_error(r, self.dir / "t.glb")
+
+    def test_unusual_but_valid_wavs_are_still_read(self):
+        pcm = np.arange(1, 4001, dtype="<i2").tobytes()
+        plain = riff(pcm)
+        cut_note = b"LIST" + struct.pack("<I", 99) + b"INFO"
+        in_32_bits = (np.arange(1, 4001, dtype="<i4") << 16).tobytes()
+        (self.dir / "a.wav").write_bytes(plain)
+        expected = waveform(self.dir / "a.wav", 32)
+        for reason, data in [
+            ("metadata before audio", plain[:36] + b"note\x03\0\0\0abc\0" + plain[36:]),
+            ("trailing bytes", plain + b"abc"),
+            ("cut trailing metadata", plain + cut_note),
+            ("24-bit audio in 32-bit blocks", riff(in_32_bits, align=4, bits=24)),
+        ]:
+            with self.subTest(reason=reason):
+                (self.dir / "a.wav").write_bytes(data)
+                np.testing.assert_allclose(waveform(self.dir / "a.wav", 32), expected)
+
+    def test_valid_rf64_passes_the_header_check(self):
+        # Older SciPy releases cannot read RF64, so test the check on its own.
+        pcm = np.arange(4000, dtype="<i2").tobytes()
+        ds64 = b"ds64" + struct.pack("<IQQQI", 28, 8080, len(pcm), 4000, 0)
+        data = b"RF64" + b"\xff" * 4 + b"WAVE" + ds64
+        path = self.dir / "long.wav"
+        path.write_bytes(data + riff(pcm, claimed=0xFFFFFFFF)[12:])
+        check_wav(path)
+        path.write_bytes(path.read_bytes()[:-2])
+        with self.assertRaisesRegex(ValueError, "Truncated"):
+            check_wav(path)
+
+    def test_deeply_nested_u3m_gives_a_short_error(self):
+        depth = 50000
+        for text in ("[" * depth + "]" * depth, '{"a":' * depth + "1" + "}" * depth):
+            (self.dir / "deep.u3m").write_text(text)
+            self.assert_clean_error(self.run_tool("material.py", "deep.u3m"))
+
+    def test_out_of_memory_gives_a_short_error(self):
+        for module in ("maps", "material", "studio", "backplate"):
+            with self.subTest(module=module):
+                entry = "render" if module == "backplate" else "run"
+                code = (
+                    f"import sys; sys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
+                    f"import {module} as m\n"
+                    "def fail(*a): raise MemoryError\n"
+                    f"m.{entry} = fail; sys.argv = ['tool', 'a', 'b']; m.main()"
+                )
+                r = subprocess.run(
+                    [sys.executable, "-B", "-c", code], capture_output=True, text=True
+                )
+                self.assert_clean_error(r)
+                self.assertIn("memory", r.stderr)
+
+    @unittest.skipUnless(resource, "needs a POSIX file size limit")
+    def test_failed_writes_leave_no_partial_file(self):
+        code = (
+            "import resource, runpy, signal, sys\n"
+            "signal.signal(signal.SIGXFSZ, signal.SIG_IGN)\n"
+            "resource.setrlimit(resource.RLIMIT_FSIZE, (20000, 20000))\n"
+            f"sys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
+            "sys.argv = sys.argv[1:]\n"
+            "runpy.run_path(sys.argv[0], run_name='__main__')"
+        )
+        for name, *args in [
+            ("studio.py", "fractal", "x.glb"),
+            ("studio.py", "torus", "x.obj"),
+            ("studio.py", "studio", "x.hdr", "--size", "512"),
+            ("studio.py", "noise", "x.png"),
+            ("material.py", "swatch.png", "--width", "400", "--output", "x.png"),
+        ]:
+            with self.subTest(args=args):
+                r = subprocess.run(
+                    [sys.executable, "-B", "-c", code, ROOT / "scripts" / name, *args],
+                    cwd=self.dir, capture_output=True, text=True,
+                )  # fmt: skip
+                self.assert_clean_error(r)
+                self.assertEqual([p.name for p in self.dir.iterdir()], ["swatch.png"])
+
+    def test_outputs_do_not_follow_dangling_symlinks(self):
+        target = self.dir / "elsewhere"
+        for link, args in [
+            ("n.png", ("noise", "n.png", "--size", 64)),
+            ("s.png", ("studio", "s.hdr", "--size", 64)),
+        ]:
+            with self.subTest(link=link):
+                try:
+                    (self.dir / link).symlink_to(target)
+                except OSError:
+                    self.skipTest("symlinks are unavailable")
+                self.assert_clean_error(self.run_tool("studio.py", *args), target)
+                self.assertTrue((self.dir / link).is_symlink())
+        self.assertFalse((self.dir / "s.hdr").exists())
+
+    def test_maps_reject_16_bit_color(self):
+        def chunk(kind, data):
+            crc = struct.pack(">I", zlib.crc32(kind + data))
+            return struct.pack(">I", len(data)) + kind + data + crc
+
+        header = struct.pack(">IIBBBBB", 8, 8, 16, 2, 0, 0, 0)
+        rows = zlib.compress((b"\0" + bytes(range(48))) * 8)
+        (self.dir / "deep.png").write_bytes(
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", header) + chunk(b"IDAT", rows) + chunk(b"IEND", b"")
+        )  # fmt: skip
+        r = self.run_tool("maps.py", "deep.png", "out")
+        self.assert_clean_error(r, self.dir / "out")
+        self.assertIn("8-bit", r.stderr)
+
+    def test_documented_commands_use_absolute_paths(self):
+        # Relative outputs would land inside the installed skill directory.
+        media = re.compile(r"\.(png|jpe?g|hdr|glb|obj|wav|u3m)$")
+        for doc in ROOT.rglob("*.md"):
+            for line in re.findall(r"^python3 .*scripts/.*$", doc.read_text("utf-8"), re.M):
+                _, flag, script, *args = shlex.split(line)
+                self.assertEqual(flag, "-B", line)
+                paths = [a for a in args if media.search(a)]
+                if script.endswith(("maps.py", "backplate.py")):
+                    paths += args[:2]
+                self.assertTrue(paths, line)
+                for path in paths:
+                    self.assertTrue(path.startswith("/"), line)
 
 
 if __name__ == "__main__":

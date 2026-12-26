@@ -3,6 +3,7 @@
 import io
 import json
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -96,6 +97,25 @@ class TestMesh(unittest.TestCase):
         self.assertIn("COLOR_0", attrs)
         self.assertNotIn("TANGENT", attrs)
         self.assertIsNone(image)
+
+    def test_terrain_and_cymatics_stand_upright(self):
+        # glTF is +Y up, so height belongs on Y and the visible side faces up.
+        for kind in ("fractal", "cymatics"):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "sheet.glb"
+                script = Path(sys.modules["mesh"].__file__).with_name("studio.py")
+                subprocess.run(
+                    [sys.executable, "-B", script, kind, path, "--size", "32"],
+                    check=True,
+                )
+                attrs, _ = read_swatch(path)
+                width, height, depth = np.ptp(attrs["POSITION"], axis=0)
+                np.testing.assert_allclose([width, depth], 0.2, rtol=1e-5)
+                self.assertLess(height, 0.1)
+                self.assertGreater(attrs["NORMAL"][:, 1].min(), 0)
+                # Default vertex colors still run from low to high ground.
+                order = attrs["POSITION"][:, 1].argsort()
+                self.assertTrue((np.diff(attrs["COLOR_0"][order, 0]) >= -1e-6).all())
 
 
 if __name__ == "__main__":
