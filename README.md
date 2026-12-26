@@ -1,6 +1,6 @@
 # ArtIfexia3D
 
-**ArtIfexia3D is an AI agent skill for 3D product visualization.** It pairs natural-language instructions with local Python tools to create editable materials, procedural 3D models, studio lighting and matching backgrounds.
+**ArtIfexia3D is an AI agent skill for 3D product visualization.** It pairs natural-language instructions with local Python tools to create procedural 3D models, build editable materials with procedural texture mapping, and generate studio lighting with matching backgrounds.
 
 [Install](#install-or-update) · [Run the demo](#run-from-a-checkout) · [View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [MIT license](LICENSE)
 
@@ -34,7 +34,8 @@ An artist can increase roughness to soften the highlights and project a narrower
 | An evenly lit swatch photo | Physically based rendering (PBR) maps, a tiling preview and a ZIP. OpenPBR adds masks for coat, fuzz and other layers. |
 | A texture and a physical width | A textured or vertex-color GLB, or a UV-mapped OBJ with separate textures. Displacement gives the surface real depth. |
 | A U3M textile file | An inventory of both sides, with local images, missing files and external or unsafe paths identified. |
-| A pattern or shape | Seeded weave, marble and noise textures, QOFT-inspired fractal relief, cymatic plates and closed tori. |
+| A pattern and a seed | Repeatable weave, marble or noise textures applied to a UV-mapped swatch at a specified width. |
+| A shape and its parameters | QOFT-inspired fractal relief, cymatic plates and closed tori. |
 | A WAV recording | A 3D ring whose tube thickens at louder passages. The mesh contains no audio. |
 | A studio lighting brief | A linear Radiance HDR environment with a warm key, cool fill and rim light, plus a PNG preview. |
 | A 360° panorama | A perspective backplate, camera settings and a review sheet for the horizon, seam and poles. |
