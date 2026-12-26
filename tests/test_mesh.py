@@ -1,5 +1,6 @@
-"""Check that GLB normal mapping agrees with displaced geometry."""
+"""Check the normal map and tangent frame that a GLB reader actually receives."""
 
+import io
 import json
 import struct
 import sys
@@ -8,6 +9,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 sys.path.insert(
     0, str(Path(__file__).resolve().parents[1] / "skills/artifexia3d/scripts")
@@ -16,39 +18,84 @@ from maps import normal, png
 from mesh import export, swatch
 
 
+def read_swatch(path):
+    """Read the exporter's tightly packed float attributes and bound normal PNG."""
+    raw = path.read_bytes()
+    size = struct.unpack_from("<I", raw, 12)[0]
+    doc, data = json.loads(raw[20 : 20 + size]), raw[28 + size :]
+    prim = doc["meshes"][0]["primitives"][0]
+    material = doc["materials"][prim["material"]]
+
+    def view(index):
+        info = doc["bufferViews"][index]
+        start = info.get("byteOffset", 0)
+        return data[start : start + info["byteLength"]]
+
+    attrs = {}
+    for name, index in prim["attributes"].items():
+        acc = doc["accessors"][index]
+        buf = view(acc["bufferView"])
+        values = np.frombuffer(buf, "<f4", offset=acc.get("byteOffset", 0))
+        attrs[name] = values.reshape(acc["count"], -1)
+
+    if "normalTexture" not in material:
+        return attrs, None
+    texture = doc["textures"][material["normalTexture"]["index"]]
+    image = doc["images"][texture["source"]]
+    with Image.open(io.BytesIO(view(image["bufferView"]))) as im:
+        return attrs, np.asarray(im.convert("RGB"))
+
+
 class TestMesh(unittest.TestCase):
     def test_normal_map_matches_displaced_relief(self):
-        n = 65
+        # Two different, off-center bumps make a UV flip or axis swap visible.
+        n = 97
         v, u = np.mgrid[:n, :n] / (n - 1)
-        h = np.exp(-((u - 0.5) ** 2 + (v - 0.5) ** 2) / 0.04)
+        h = 0.95 * np.exp(-((u - 0.32) ** 2 / 0.013 + (v - 0.37) ** 2 / 0.025))
+        h += 0.6 * np.exp(-((u - 0.68) ** 2 / 0.021 + (v - 0.6) ** 2 / 0.01))
         flat = png(np.zeros((n, n, 3)))
-        encoded = png(normal(h, "balanced", 3, "mirror"))
-        maps = {"height": png(h), "normal": encoded, "base_color": flat, "orm": flat}
+        maps = {"height": png(h), "base_color": flat, "orm": flat}
+        width, strength = 0.1, 9
+        maps["normal"] = png(normal(h, "balanced", strength, "mirror"))
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "bump.glb"
-            export(path, swatch(maps, 0.02, 0.1, n - 1), maps)
-            raw = path.read_bytes()
-        size = struct.unpack_from("<I", raw, 12)[0]
-        doc, data = json.loads(raw[20 : 20 + size]), raw[28 + size :]
-        attrs = doc["meshes"][0]["primitives"][0]["attributes"]
+            path = Path(tmp) / "flat.glb"
+            export(path, swatch(maps, 0, width, n - 1), maps)
+            attrs, image = read_swatch(path)
+            raised = Path(tmp) / "raised.glb"
+            relief = width * strength / (n - 1)
+            export(raised, swatch(maps, relief, width, n - 1), maps)
+            displaced, _ = read_swatch(raised)
 
-        def read(name, width):
-            acc = doc["accessors"][attrs[name]]
-            start = doc["bufferViews"][acc["bufferView"]]["byteOffset"]
-            return np.frombuffer(data, "<f4", acc["count"] * width, start).reshape(
-                -1, width
-            )
-
-        relief = read("NORMAL", 3)
-        sign = read("TANGENT", 4)[:, 3:]
-        tex = np.asarray(encoded).reshape(-1, 3) / 127.5 - 1
-        # Apply the map to a flat swatch. glTF bitangent = cross(N, T) * w.
-        x_axis, z_axis = np.array([1.0, 0, 0]), np.array([0, 0, 1.0])
-        y_axis = np.cross(z_axis, x_axis) * sign
-        mapped = tex[:, :1] * x_axis + tex[:, 1:2] * y_axis + tex[:, 2:] * z_axis
+        # Apply the embedded map to the flat surface so relief is counted once.
+        self.assertIsNotNone(image)
+        uv = attrs["TEXCOORD_0"]
+        rows, cols = image.shape[:2]
+        x, y = np.rint(uv * [cols - 1, rows - 1]).astype(int).T
+        tex = image[y, x] / 127.5 - 1
+        normals = attrs["NORMAL"]
+        tangent = attrs["TANGENT"][:, :3]
+        bitangent = np.cross(normals, tangent) * attrs["TANGENT"][:, 3:]
+        mapped = tex[:, :1] * tangent + tex[:, 1:2] * bitangent + tex[:, 2:] * normals
         for axis in (0, 1):
-            match = np.corrcoef(mapped[:, axis], relief[:, axis])[0, 1]
+            match = np.corrcoef(mapped[:, axis], displaced["NORMAL"][:, axis])[0, 1]
             self.assertGreater(match, 0.9, f"Inverted relief on axis {axis}")
+
+        for mesh in (attrs, displaced):
+            t = mesh["TANGENT"]
+            np.testing.assert_array_equal(t[:, 3], 1)
+            np.testing.assert_allclose(np.linalg.norm(t[:, :3], axis=1), 1, atol=1e-6)
+            dot = np.sum(t[:, :3] * mesh["NORMAL"], axis=1)
+            np.testing.assert_allclose(dot, 0, atol=1e-6)
+
+    def test_vertex_color_swatch_omits_normal_map_and_tangents(self):
+        maps = {"height": png(np.eye(4)), "base_color": Image.new("RGB", (4, 4), "red")}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "vertex.glb"
+            export(path, swatch(maps, 0.01, 0.1, 3), maps, vertex=True)
+            attrs, image = read_swatch(path)
+        self.assertIn("COLOR_0", attrs)
+        self.assertNotIn("TANGENT", attrs)
+        self.assertIsNone(image)
 
 
 if __name__ == "__main__":

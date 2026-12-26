@@ -4,9 +4,22 @@ Build a material, a 3D sample and an environment with a matching camera view. Ar
 
 [View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [Material guide](skills/artifexia3d/references/materials.md) · [Procedural studio](skills/artifexia3d/references/studio.md) · [HDRI & Backplate](skills/artifexia3d/references/backplates.md)
 
+## Install or update
+
+The public skill is version **1.0.0** and uses the [MIT License](LICENSE). Install it in your project, then install the Python dependencies in a Python 3.10+ virtual environment.
+
 ```sh
 npx skills add donaldtuttle/artifexia3d --skill artifexia3d
+python3 -m pip install pillow numpy scipy
 ```
+
+To update an existing project install, run this from the project root. For a global install, replace `-p` with `-g`.
+
+```sh
+npx skills update artifexia3d -p
+```
+
+**Upgrading from an unversioned copy?** Re-export older PBR GLBs from the original inputs. Remove any green-channel flip you added to compensate for inverted relief. Standalone PNGs, vertex-color GLBs and OBJs are unaffected. [See the lighting comparison](#pbr-glb-relief-check).
 
 ## HDRI & Backplate
 
@@ -58,9 +71,23 @@ python3 scripts/backplate.py softbox.hdr view --yaw -10 --pitch 15 --hfov 90 --w
 
 Use --help on each script for controls. The Python helpers run locally. Host agents may have their own data handling policies.
 
-## Backplate verification
+## PBR GLB relief check
 
-From the repository root run `python3 -B -m unittest discover -s tests -v`. Synthetic panoramas exercise projection across the wrap seam, camera tilt, known lens settings, pole sampling, color interpolation, exposure and HDR file handling. Use the review sheet for visual checks on real scenes. The workflow has not been validated inside KeyShot.
+With light from above, the upper slopes of both bumps should brighten. Compare the **old export** (left), **1.0.0** (center) and **displaced geometry** (right).
+
+![The old export lights the lower slopes. The corrected export and displaced geometry both light the upper slopes.](docs/glb-relief.png)
+
+Godot 4.8 imported the three GLBs. A CPU calculation applied the same directional light to the imported data. The old swatch reversed the vertical component of the normal map in viewers that use supplied tangents. The corrected swatch uses `TANGENT.w = +1` with its +Y normal map. Blender 4.3.2 Cycles rendered both versions alike after recalculating tangents.
+
+## Run the tests
+
+From the repository root, run the suite after installing the Python dependencies.
+
+```sh
+python3 -B -m unittest discover -s tests -v
+```
+
+The mesh test reads the embedded normal texture, UVs and tangent frame from a GLB and checks both axes against displaced geometry. Synthetic panoramas exercise projection across the wrap seam, camera tilt, known lens settings, pole sampling, color interpolation, exposure and HDR file handling. Use the review sheet for visual checks on real scenes. The workflow has not been validated inside KeyShot.
 
 ## Scope and verification
 

@@ -1,13 +1,27 @@
 ---
 name: artifexia3d
+license: MIT
+compatibility: Python 3.10+ with Pillow, NumPy and SciPy for the local scripts.
+metadata:
+  version: "1.0.0"
 description: Use ArtIfexia3D for material photos, PBR and OpenPBR texture sets, seamless swatches, KeyShot shader setup, U3M inspection, glTF and GLB exports, displaced OBJ surfaces, procedural patterns, QOFT-inspired geometry, audio-reactive torus models, HDRI studio lighting, scenic 360 panoramas, matched perspective backplates, camera framing and environment seam checks.
 ---
 
 # ArtIfexia3D
 
+## Set up the local tools
+
+Run scripts from this skill directory with Python 3.10 or newer. If dependencies are missing, install them in the same virtual environment used to run the scripts.
+
+```sh
+python3 -m pip install pillow numpy scipy
+```
+
+On Windows, use `python` in the activated environment if `python3` is unavailable. Use absolute paths for user assets and fresh destinations.
+
 ## Choose a workflow
 
-Run commands relative to this skill with Python 3.10+, NumPy, SciPy and Pillow. Use absolute paths for user assets and new destinations. Use only the requested branches.
+Use only the requested branches.
 
 - For HDRI & Backplate requests, scenic environments from text or reference photos, panorama quality checks, camera changes and matching product backgrounds, read [Environments and backplates](references/backplates.md) first. Use the same panorama for every matched view. Keep the texture approval workflow below specific to material swatches.
 - For PBR materials, swatch preparation, U3M and engine-specific handoff, read [Materials](references/materials.md). For a supplied texture, continue below.
@@ -44,6 +58,6 @@ python3 scripts/maps.py swatch.png output --workflow core --detail auto --materi
 | AO | Optional occlusion, avoid double darkening | ORM red via occlusionTexture |
 | Height | Bump or scaled displacement, verify actual units | No core displacement slot |
 
-Read scalar and normal data as linear. For DirectX invert green once. Use actual alpha for opacity. For GLB, bind ORM to both metallicRoughnessTexture and occlusionTexture, include UVs and embed images. Check image references, material assignment and a viewer before reporting compatibility. A map ZIP is not an exported scene.
+Read scalar and normal data as linear. Keep +Y for glTF. Invert green once only when a target shader requires −Y. Use actual alpha for opacity. For GLB, bind ORM to both metallicRoughnessTexture and occlusionTexture, include UVs and embed images. Check image references, material assignment and a viewer before reporting compatibility. A map ZIP is not an exported scene.
 
 Check dimensions, RGB order, flat normals and packed channels. Deliver a ZIP first, then a labeled preview and relevant individual maps. State settings and any unverified assumptions. Keep source photos local unless the user requests sharing.

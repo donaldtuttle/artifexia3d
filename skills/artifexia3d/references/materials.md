@@ -30,6 +30,7 @@ python3 scripts/maps.py panel.png out --preset brushed --glb pbr --layers aniso 
 Use a fresh directory. The ZIP includes exports, maps and previews. Default width is 100 mm. Height follows image aspect. Relief is the black-to-white range centered at zero. Mesh units are meters. Steps are segments on the longest side (1 to 512). Increase sampling before interpreting displaced fine grain. Avoid applying height twice.
 
 - PBR GLB embeds base color, optional alpha, tangent normal and ORM. Optional layers are coat, sheen, aniso and emission. Check extension support in the intended viewer. Use --emit-above with emission.
+- For a +Y normal map, shine a light from above a known raised feature. Its upper slope should brighten. Move the light below it and check that the highlight follows. If an older PBR GLB reverses this response, update to 1.0.0 or later and re-export from the original inputs. Undo any green-channel flip added to compensate for the old exporter.
 - Vertex GLB samples colors at mesh vertices and works without images. Use --obj for geometry and UVs only. Supply the maps separately. Check face orientation, physical scale and UV alignment.
 - In KeyShot, start with a suitable shader. Set mapping and physical repeat consistently across slots. Use a raking highlight to distinguish reversed relief from excessive roughness. For Unity, Unreal or other hosts confirm the exact shader's packed channels and green convention first. Never feed ORM directly into an incompatible smoothness slot.
 
