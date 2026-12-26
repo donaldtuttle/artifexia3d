@@ -65,6 +65,9 @@ def check_wav(path):
                 kind, channels, align, bits = struct.unpack(
                     order + "HH8xHH", f.read(16)
                 )
+                if kind == 0xFFFE and size < 40:
+                    # SciPy reads 40 bytes anyway and then loses its place.
+                    raise ValueError("WAV format header is too short")
                 need = (bits + 7) // 8
                 width = align / channels
                 # Check PCM, float and extensible. SciPy names other formats itself.

@@ -1,5 +1,6 @@
 """Check WAV sampling, size limits, U3M inventory and command-line errors."""
 
+import base64
 import io
 import json
 import re
@@ -20,13 +21,39 @@ except ImportError:  # Windows
     resource = None
 
 import numpy as np
-from PIL import Image
+from PIL import Image, features
 from scipy.io import wavfile
 
 ROOT = Path(__file__).resolve().parents[1] / "skills/artifexia3d"
 sys.path.insert(0, str(ROOT / "scripts"))
 import studio
+from files import avif_depth
 from studio import check_wav, waveform
+
+
+# 4 x 4 RGB images from a real encoder. Pillow cannot write these depths.
+JP2_16_BIT = (
+    "AAAADGpQICANCocKAAAAFGZ0eXBqcDIgAAAAAGpwMiAAAAAtanAyaAAAABZpaGRyAAAABAAAAAQA"
+    "Aw8HAAAAAAAPY29scgEAAAAAABAAAADZanAyY/9P/1EALwAAAAAABAAAAAQAAAAAAAAAAAAAAAQA"
+    "AAAEAAAAAAAAAAAAAw8BAQ8BAQ8BAf9SAAwAAAABAQAEBAAB/1wABECA/2QAJQABQ3JlYXRlZCBi"
+    "eSBPcGVuSlBFRyB2ZXJzaW9uIDIuNS40/5AACgAAAAAAYQAB/5PP/DCEEYPLBOHYUiniso1y6bcT"
+    "tqmNQUM/vloBIel9Mw5zaehuwP5EwBQAUmZ3IMC0fYjmw/NiEH3PwwfA/kTAEVBKZncgwLR9iObD"
+    "82IQfc/DB//Z"
+)
+J2K_16_BIT = (
+    "/0//UQAvAAAAAAAEAAAABAAAAAAAAAAAAAAABAAAAAQAAAAAAAAAAAADDwEBDwEBDwEB/1IADAAA"
+    "AAEBAAQEAAH/XAAEQID/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAK"
+    "AAAAAABhAAH/k8/8MIQRg8sE4dhSKeKyjXLptxO2qY1BQz++WgEh6X0zDnNp6G7A/kTAFABSZncg"
+    "wLR9iObD82IQfc/DB8D+RMARUEpmdyDAtH2I5sPzYhB9z8MH/9k="
+)
+AVIF_10_BIT = (
+    "AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUEAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAA"
+    "AAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEA"
+    "AAETAAAAKgAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAA"
+    "AEtpcGNvAAAAFGlzcGUAAAAAAAAABAAAAAQAAAAQcGl4aQAAAAADCgoKAAAADGF2MUOBIEAAAAAA"
+    "E2NvbHJuY2x4AAIAAgAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAMm1kYXQSAAoIOAR9rAgI"
+    "GkAyHBeCYwTDDDDDKAAAAPZufwriZ793ejP7sQ8o9t0="
+)
 
 
 def riff(audio, claimed=None, channels=1, align=2, bits=16):
@@ -457,6 +484,100 @@ class TestTools(unittest.TestCase):
         ]:
             with self.subTest(reason=reason):
                 self.assert_netpbm_rejected(data, "material.py: error: .")
+
+    def sgi(self, bytes_per_channel, channels=3):
+        dimensions = 3 if channels > 1 else 2
+        head = (474, 0, bytes_per_channel, dimensions, 4, 4, channels)
+        body = bytes(range(16 * channels * bytes_per_channel))
+        return struct.pack(">hBBHHHH", *head).ljust(512, b"\0") + body
+
+    def test_deep_sgi_jpeg_2000_and_avif_images_are_rejected(self):
+        cases = [
+            ("a.sgi", self.sgi(2)),
+            ("gray.sgi", self.sgi(2, channels=1)),
+            ("a.jp2", base64.b64decode(JP2_16_BIT)),
+            ("a.j2k", base64.b64decode(J2K_16_BIT)),
+        ]
+        if "avif" in features.modules and features.check("avif"):
+            cases.append(("a.avif", base64.b64decode(AVIF_10_BIT)))
+        for name, data in cases:
+            (self.dir / name).write_bytes(data)
+            for option in (("--width", 8), ("--tile",)):
+                with self.subTest(name=name, option=option):
+                    out = self.dir / "out.png"
+                    out.unlink(missing_ok=True)
+                    r = self.run_tool("material.py", name, *option, "--output", out)
+                    self.assert_clean_error(r, out)
+                    self.assertIn("8-bit", r.stderr)
+                    self.assertEqual((self.dir / name).read_bytes(), data)
+
+    def test_8_bit_sgi_jpeg_2000_and_avif_images_are_still_read(self):
+        (self.dir / "a.sgi").write_bytes(self.sgi(1))
+        names = ["a.sgi"]
+        formats = ["jp2", "j2k"] if features.check("jpg_2000") else []
+        if "avif" in features.modules and features.check("avif"):
+            formats.append("avif")
+        with Image.open(self.dir / "swatch.png") as im:
+            for mode in ("RGB", "RGBA", "L"):
+                for suffix in formats:
+                    names.append(f"{mode}.{suffix}")
+                    im.convert(mode).save(self.dir / names[-1])
+        for name in names:
+            with self.subTest(name=name):
+                out = self.dir / f"{name}.png"
+                r = self.run_tool("material.py", name, "--tile", "--output", out)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertTrue(out.is_file())
+
+    def test_avif_depth_follows_the_primary_image(self):
+        def box(kind, *parts):
+            body = b"".join(parts)
+            return struct.pack(">I4s", 8 + len(body), kind) + body
+
+        def config(bits):
+            if bits is None:  # A grid is described by its tiles.
+                return box(b"pixi", bytes(4), b"\3\x0a\x0a\x0a")
+            flags = {8: 0, 10: 0x40, 12: 0x60}[bits]
+            return box(b"av1C", bytes([0x81, 0, flags, 0]))
+
+        # Item 1 is the picture. Item 2 is an extra, such as a gain map.
+        for first, second in ((8, 10), (10, 8), (12, 8), (None, 10)):
+            for wide in (0, 1):
+                with self.subTest(first=first, second=second, wide=wide):
+                    ref = ">H" if wide else ">B"
+                    links = b"".join(
+                        struct.pack(">I" if wide else ">H", item)
+                        + b"\1"
+                        + struct.pack(ref, item)
+                        for item in (1, 2)
+                    )
+                    ipma = box(b"ipma", bytes([wide, 0, 0, wide]), b"\0\0\0\2", links)
+                    pitm = struct.pack(">I" if wide else ">H", 1)
+                    props = box(b"ipco", config(first), config(second))
+                    meta = box(
+                        b"meta", bytes(4), box(b"pitm", bytes([wide, 0, 0, 0]), pitm),
+                        box(b"iprp", props, ipma),
+                    )  # fmt: skip
+                    self.assertEqual(avif_depth(box(b"ftyp", b"avif") + meta), first or second)
+
+    def test_short_extensible_header_does_not_hide_damaged_audio(self):
+        pcm = np.arange(1, 2001).astype("<i2").tobytes()
+        data = chunk(b"data", pcm)
+        guid = b"\0\0\0\0\x10\0\x80\0\0\xaa\0\x38\x9b\x71"
+        extra = struct.pack("<HHIH", 22, 16, 4, 1) + guid
+        full = fmt_chunk(kind=0xFFFE, extra=extra)
+        for size in (16, 18, 38, 39, 40):
+            fmt = full[:4] + struct.pack("<I", size) + full[8:]
+            for reason, audio in [
+                ("two audio chunks", data + chunk(b"data", pcm[:200])),
+                ("missing audio", b"data" + struct.pack("<I", 9000) + pcm),
+            ]:
+                with self.subTest(size=size, reason=reason):
+                    (self.dir / "bad.wav").write_bytes(container(b"RIFF", fmt, audio))
+                    out = self.dir / "t.glb"
+                    out.unlink(missing_ok=True)
+                    r = self.run_tool("studio.py", "torus", out, "--wav", "bad.wav")
+                    self.assert_clean_error(r, out)
 
     def test_ds64_outside_rf64_does_not_hide_damaged_audio(self):
         for form, order in ((b"RIFF", "<"), (b"RIFX", ">")):

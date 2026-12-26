@@ -1,5 +1,6 @@
 """Check image depth and create output files that never overwrite or stay half-written."""
 
+import struct
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -17,8 +18,67 @@ def new_file(path, mode="xb"):
         raise
 
 
+def boxes(data):
+    """Yield the type and content of each box in JPEG 2000 or AVIF data."""
+    at = 0
+    while at + 8 <= len(data):
+        size, kind = struct.unpack_from(">I4s", data, at)
+        head = 8
+        if size == 1:
+            size, head = struct.unpack_from(">Q", data, at + 8)[0], 16
+        elif size == 0:
+            size = len(data) - at
+        if size < head:
+            return
+        yield kind, data[at + head : at + size]
+        at += size
+
+
+def jpeg2000_depth(data):
+    """Return the deepest channel in the codestream size marker."""
+    if data[:4] != b"\xff\x4f\xff\x51":
+        data = dict(boxes(data))[b"jp2c"]
+    count = struct.unpack_from(">H", data, 40)[0]
+    return max((bits & 127) + 1 for bits in data[42 : 42 + 3 * count : 3])
+
+
+def avif_depth(data):
+    """Return the depth of the primary image and any animation.
+
+    Other items, such as gain maps, may be deeper without affecting the picture.
+    """
+    top = dict(boxes(data))
+    configs = []
+    if b"meta" in top:
+        meta = dict(boxes(top[b"meta"][4:]))
+        iprp = list(boxes(meta.get(b"iprp", b"")))
+        primary = int.from_bytes(meta.get(b"pitm", b"")[4:], "big")
+        props = [p for kind, body in iprp if kind == b"ipco" for p in boxes(body)]
+        for ipma in (body for kind, body in iprp if kind == b"ipma"):
+            id_size, ref_size = 4 if ipma[0] else 2, 2 if ipma[3] & 1 else 1
+            at = 8
+            for _ in range(int.from_bytes(ipma[4:8], "big")):
+                item = int.from_bytes(ipma[at : at + id_size], "big")
+                at += id_size + 1
+                for _ in range(ipma[at - 1]):
+                    ref = int.from_bytes(ipma[at : at + ref_size], "big")
+                    at += ref_size
+                    # The top bit marks essential properties. Numbering starts at 1.
+                    ref &= (1 << (8 * ref_size - 1)) - 1
+                    if item == primary and ref:
+                        configs.append(props[ref - 1])
+        if b"av1C" not in dict(configs):
+            # A grid has no configuration of its own, so check every item.
+            configs = props
+    found = [body for kind, body in configs if kind == b"av1C"]
+    # Animations keep a configuration for each track inside the moov box.
+    found += top.get(b"moov", b"").split(b"av1C")[1:]
+    # Bit 6 of the third byte means 10-bit. Bit 5 raises that to 12-bit.
+    return max([8, *(8 + 2 * (c[2] >> 6 & 1) + 2 * (c[2] >> 5 & 1) for c in found)])
+
+
 def require_8_bit(im, path):
-    """Reject deeper images. Pillow opens some PNG, TIFF and Netpbm files as 8-bit."""
+    """Reject deeper images in formats that Pillow opens as 8-bit without a warning."""
     depth = 8
     if im.format == "PNG":
         with Path(path).open("rb") as f:
@@ -30,5 +90,14 @@ def require_8_bit(im, path):
         args = im.tile[0][3]
         if isinstance(args, tuple):
             depth = args[-1].bit_length()
+    elif im.format == "SGI":
+        with Path(path).open("rb") as f:
+            depth = 8 * f.read(4)[3]
+    elif im.format in ("JPEG2000", "AVIF"):
+        find = avif_depth if im.format == "AVIF" else jpeg2000_depth
+        try:
+            depth = find(Path(path).read_bytes())
+        except (IndexError, KeyError, ValueError, struct.error) as exc:
+            raise ValueError("Could not read the image depth") from exc
     if depth > 8 or im.mode[0] in "IF":
         raise ValueError("Supply an 8-bit image. Convert deeper files first.")
