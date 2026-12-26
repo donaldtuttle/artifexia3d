@@ -11,6 +11,7 @@ from PIL import Image
 from files import new_file
 from mesh import grid, export
 from radiance import write_hdr as rgbe
+from terrain import terrain
 
 tau = 2 * np.pi
 
@@ -46,12 +47,17 @@ def check_wav(path):
         f.seek(0)
         riff = f.read(12)
         order = ">" if riff[:4] == b"RIFX" else "<"
-        long_size = None
-        while len(head := f.read(8)) == 8:
+        # Read as far as SciPy does: up to the RIFF size, or the ds64 size in RF64.
+        rf64 = riff[:4] == b"RF64"
+        limit = end if rf64 else struct.unpack(order + "4xI4x", riff)[0] + 8
+        long_size = align = None
+        found = False
+        while f.tell() < limit and len(head := f.read(8)) == 8:
             name, size = head[:4], struct.unpack(order + "I", head[4:])[0]
             start = f.tell()
             if name == b"ds64":
-                long_size = struct.unpack("<8xQ", f.read(16))[0]
+                long_riff, long_size = struct.unpack("<QQ", f.read(16))
+                limit = long_riff + 8
             elif name == b"fmt ":
                 kind, channels, align, bits = struct.unpack(
                     order + "HH8xHH", f.read(16)
@@ -65,11 +71,15 @@ def check_wav(path):
                 ):
                     raise ValueError("WAV block size does not match its sample format")
             elif name == b"data":
-                if riff[:4] == b"RF64" and long_size is not None:
+                if found:
+                    raise ValueError("WAV file has more than one audio chunk")
+                found = True
+                if rf64 and long_size is not None:
                     size = long_size
                 if size > end - start:
                     raise ValueError("Truncated WAV file")
-                return
+                if align and size % align:
+                    raise ValueError("WAV audio ends partway through a sample")
             f.seek(start + size + size % 2)
 
 
@@ -125,13 +135,7 @@ def shape(kind, n, seed, distance, phase, wav):
             5 * np.pi * x
         ) * np.cos(3 * np.pi * y + phase)
     else:
-        rng = np.random.default_rng(seed)
-        z = sum(
-            np.sin(2**i * x * np.pi + phase + rng.uniform(0, tau))
-            * np.cos(2**i * y * np.pi + rng.uniform(0, tau))
-            / 1.7**i
-            for i in range(min(7, int(np.log2(n)) - 1))
-        )
+        z = 4.2 * terrain(x, y, seed, phase)
     # Lay the sheet flat with height on +Y, the up axis in glTF.
     pos, faces, uv = grid(0.1 * x, 0.1 * y, 0.012 * z * focus)
     return np.stack([pos[:, 0], pos[:, 2], -pos[:, 1]], 1), faces, uv
@@ -185,11 +189,15 @@ def run(p):
         ):
             p.error("Use .hdr, even width 64..4096, EV +/-16 and a free PNG sibling")
         frame = lighting(n, a.rotate, a.ev)
-        # Keep both files or neither.
-        with new_file(preview) as f:
-            tone = np.uint8(255 * (frame / (1 + frame)) ** (1 / 2.2))
-            Image.fromarray(tone).save(f, format="PNG")
-            rgbe(out, frame)
+        tone = np.uint8(255 * (frame / (1 + frame)) ** (1 / 2.2))
+        rgbe(out, frame)
+        # Keep both files or neither, even if the preview fails as it closes.
+        try:
+            with new_file(preview) as f:
+                Image.fromarray(tone).save(f, format="PNG")
+        except BaseException:
+            out.unlink(missing_ok=True)
+            raise
     elif a.kind in ("weave", "noise", "marble"):
         n = a.size or 512
         if out.suffix != ".png" or not 64 <= n <= 4096:

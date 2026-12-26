@@ -1,5 +1,6 @@
 """Check WAV sampling, size limits, U3M inventory and command-line errors."""
 
+import io
 import json
 import re
 import shlex
@@ -10,6 +11,7 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest import mock
 
 try:
     import resource
@@ -22,6 +24,7 @@ from scipy.io import wavfile
 
 ROOT = Path(__file__).resolve().parents[1] / "skills/artifexia3d"
 sys.path.insert(0, str(ROOT / "scripts"))
+import studio
 from studio import check_wav, waveform
 
 
@@ -203,6 +206,9 @@ class TestTools(unittest.TestCase):
         ds64 = b"ds64" + struct.pack("<IQQQI", 28, 2**62, 2**62, 2**61, 0)
         huge = riff(pcm, claimed=0xFFFFFFFF)
         rf64 = b"RF64" + b"\xff" * 4 + b"WAVE" + ds64
+        # SciPy would keep only the last audio chunk.
+        body = riff(pcm)[8:] + b"data" + struct.pack("<I", 200) + bytes(200)
+        two_chunks = b"RIFF" + struct.pack("<I", len(body)) + body
         for reason, data in [
             ("missing audio", riff(pcm[:1600], claimed=len(pcm))),
             ("stereo in a mono block", riff(pcm, channels=2, align=2)),
@@ -210,6 +216,9 @@ class TestTools(unittest.TestCase):
             ("no bit depth", riff(pcm, bits=0)),
             ("oversized RF64", rf64 + huge[12:]),
             ("RF64 sizes disagree", rf64 + riff(pcm)[12:]),
+            ("two audio chunks", two_chunks),
+            ("half a sample", riff(pcm[:-1])),
+            ("half a stereo frame", riff(pcm[:-2], channels=2, align=4)),
         ]:
             with self.subTest(reason=reason):
                 (self.dir / "bad.wav").write_bytes(data)
@@ -307,20 +316,59 @@ class TestTools(unittest.TestCase):
                 self.assertTrue((self.dir / link).is_symlink())
         self.assertFalse((self.dir / "s.hdr").exists())
 
-    def test_maps_reject_16_bit_color(self):
+    def test_late_close_failure_leaves_neither_studio_file(self):
+        # Network drives and full disks can report a write error only on close.
+        real_open = Path.open
+        for suffix in (".png", ".hdr"):
+
+            class LateFailure(io.FileIO):
+                def close(self):
+                    if not self.closed:
+                        super().close()
+                        raise OSError("late write failure")
+
+            def fake_open(path, mode="r", *args, **kwargs):
+                if mode == "xb" and path.suffix == suffix:
+                    return LateFailure(path, mode)
+                return real_open(path, mode, *args, **kwargs)
+
+            argv = ["studio.py", "studio", str(self.dir / "s.hdr"), "--size", "64"]
+            with (
+                self.subTest(suffix=suffix),
+                mock.patch.object(Path, "open", fake_open),
+                mock.patch.object(sys, "argv", argv),
+                mock.patch.object(sys, "stderr", io.StringIO()) as err,
+            ):
+                with self.assertRaises(SystemExit) as stop:
+                    studio.main()
+                self.assertEqual(stop.exception.code, 2)
+                self.assertIn("late write failure", err.getvalue())
+                self.assertEqual([p.name for p in self.dir.iterdir()], ["swatch.png"])
+
+    def test_16_bit_images_are_rejected(self):
         def chunk(kind, data):
             crc = struct.pack(">I", zlib.crc32(kind + data))
             return struct.pack(">I", len(data)) + kind + data + crc
 
         header = struct.pack(">IIBBBBB", 8, 8, 16, 2, 0, 0, 0)
         rows = zlib.compress((b"\0" + bytes(range(48))) * 8)
-        (self.dir / "deep.png").write_bytes(
+        (self.dir / "rgb.png").write_bytes(
             b"\x89PNG\r\n\x1a\n"
             + chunk(b"IHDR", header) + chunk(b"IDAT", rows) + chunk(b"IEND", b"")
         )  # fmt: skip
-        r = self.run_tool("maps.py", "deep.png", "out")
-        self.assert_clean_error(r, self.dir / "out")
-        self.assertIn("8-bit", r.stderr)
+        gray = Image.fromarray(np.arange(64, dtype="uint16").reshape(8, 8) * 999)
+        gray.save(self.dir / "gray.png")
+        gray.save(self.dir / "gray.tif")
+        for name in ("rgb.png", "gray.png", "gray.tif"):
+            for args in (
+                ("maps.py", name, "out"),
+                ("material.py", name, "--tile", "--output", "out.png"),
+                ("material.py", name, "--width", 4, "--output", "out.png"),
+            ):
+                with self.subTest(args=args):
+                    r = self.run_tool(*args)
+                    self.assert_clean_error(r, self.dir / "out", self.dir / "out.png")
+                    self.assertIn("8-bit", r.stderr)
 
     def test_documented_commands_use_absolute_paths(self):
         # Relative outputs would land inside the installed skill directory.

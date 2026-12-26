@@ -7,6 +7,7 @@ from zipfile import ZipFile
 import numpy as np
 from scipy import ndimage as nd
 from PIL import Image, ImageDraw, ImageOps
+from files import require_8_bit
 from mesh import export, swatch
 
 
@@ -108,11 +109,7 @@ def run(p):
             "P",
         ):
             p.error("Supply an 8-bit sRGB PNG or JPEG")
-        if src.format == "PNG":
-            # Pillow opens 16-bit RGB as 8-bit. Byte 24 is the stored bit depth.
-            with a.source.open("rb") as f:
-                if f.read(25)[24] > 8:
-                    p.error("Supply an 8-bit sRGB PNG or JPEG")
+        require_8_bit(src, a.source)
         rgba = ImageOps.exif_transpose(src).convert("RGBA")
     rgb = rgba.convert("RGB")
     alpha = rgba.getchannel("A")
