@@ -1,102 +1,141 @@
 # ArtIfexia3D
 
-Build a material, a 3D sample and an environment with a matching camera view. ArtIfexia3D combines an agent skill with local Python tools for texture processing, procedural modeling and image-based lighting.
+**ArtIfexia3D is an AI agent skill for 3D product visualization.** It pairs natural-language instructions with local Python tools to create procedural 3D models, build editable materials with procedural texture mapping, and generate studio lighting with matching backgrounds.
 
-[View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [Material guide](skills/artifexia3d/references/materials.md) · [Procedural studio](skills/artifexia3d/references/studio.md) · [HDRI & Backplate](skills/artifexia3d/references/backplates.md)
+[Install](#install-or-update) · [Run the demo](#run-from-a-checkout) · [View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [MIT license](LICENSE)
+
+> Use this photo of a 240 mm wide upholstery swatch. Keep the full frame. Create a 2 × 2 repeat preview, an OpenPBR texture set and a 3D sample with a little sheen.
+
+The output includes editable texture maps, a labeled preview and a textured GLB for inspection in a 3D viewer. The repeat preview reveals whether a stripe that looks fine on one swatch forms a distracting grid across a whole chair.
+
+| Base color | Tangent-space normal | Packed ORM |
+| :---: | :---: | :---: |
+| ![Grayscale over-and-under weave](docs/examples/linen_base_color.png) | ![Normal map showing the direction of each thread](docs/examples/linen_normal.png) | ![Packed occlusion, roughness and metalness channels](docs/examples/linen_orm.png) |
+
+*Three maps from the same procedural weave. The normal map gives a flat surface the appearance of relief. The ORM texture packs occlusion, roughness and metalness into its red, green and blue channels.*
+
+## Who it’s for
+
+- **Product visualization artists** preparing finishes, lighting and camera views for a design review.
+- **Industrial designers and color, material and finish (CMF) teams** comparing fabric, leather, paint or metal at a known scale.
+- **Material and technical artists** who need individual texture channels, packed maps or a repeatable Python workflow.
+- **Creative coders** exploring procedural surfaces, standing-wave patterns and geometry driven by a recording.
+
+## Why it matters
+
+> Make the fabric less glossy and frame a tighter shot. Keep the weave, scale and lighting unchanged.
+
+An artist can increase roughness to soften the highlights and project a narrower view from the original panorama. The same weave, physical scale and lighting carry over to the new shot. The maps, model and camera settings give the next artist a reproducible starting point.
+
+## What it does
+
+| Input | Output |
+| --- | --- |
+| An evenly lit swatch photo | Physically based rendering (PBR) maps, a tiling preview and a ZIP. OpenPBR adds masks for coat, fuzz and other layers. |
+| A texture and a physical width | A textured or vertex-color GLB, or a UV-mapped OBJ with separate textures. Displacement gives the surface real depth. |
+| A U3M textile file | An inventory of both sides, with local images, missing files and external or unsafe paths identified. |
+| A pattern and a seed | Repeatable weave, marble or noise textures applied to a UV-mapped swatch at a specified width. |
+| A shape and its parameters | QOFT-inspired fractal relief, cymatic plates and closed tori. |
+| A WAV recording | A 3D ring whose tube thickens at louder passages. The mesh contains no audio. |
+| A studio lighting brief | A linear Radiance HDR environment with a warm key, cool fill and rim light, plus a PNG preview. |
+| A 360° panorama | A perspective backplate, camera settings and a review sheet for the horizon, seam and poles. |
+
+[Material guide](skills/artifexia3d/references/materials.md) · [Procedural studio](skills/artifexia3d/references/studio.md) · [Environments and backplates](skills/artifexia3d/references/backplates.md)
 
 ## Install or update
 
-The public skill is version **1.0.1** and uses the [MIT License](LICENSE). Install it in your project, then install the Python dependencies in a Python 3.10+ virtual environment.
+Use Node.js with `npx` to install the skill in the project. Choose the target agent when prompted.
 
 ```sh
 npx skills add donaldtuttle/artifexia3d --skill artifexia3d
+```
+
+Activate the **Python 3.10+** virtual environment used by the agent and install the dependencies.
+
+```sh
 python3 -m pip install pillow numpy scipy
 ```
 
-To update an existing project install, run this from the project root. For a global install, replace `-p` with `-g`.
-
-```sh
-npx skills update artifexia3d -p
-```
-
-**Upgrading from an unversioned copy?** Re-export older PBR GLBs from the original inputs. Remove any green-channel flip you added to compensate for inverted relief. Standalone PNGs, vertex-color GLBs and OBJs are unaffected by that fix. [See the lighting comparison](#pbr-glb-relief-check).
-
-**New in 1.0.1**
-
-- Re-export WAV-driven tori to use the loudest sample across all channels in each segment. The radius follows the smoothed peaks.
-- U3M reports include image paths regardless of extension. Failed map exports leave no partial output folder.
-- If you automate the scripts, handle exit code 2 for invalid input. Earlier versions returned 1 for some of these errors.
-
-## HDRI & Backplate
-
-> Create a dawn panorama of an empty alpine overlook with a wide stone foreground. Give me a matching backplate for a product render using a 24 mm lens on a 36 mm sensor.
-
-Use a host image generator for scenic concepts or start with your own 2:1 panorama. The local projector samples the source directly. Change the lens or look around the same scene without regenerating the surroundings.
-
-| Input | Result |
-| --- | --- |
-| sRGB panorama (PNG or JPEG) | Clean perspective PNG, camera settings and a review sheet |
-| Linear Radiance panorama (.hdr) | The same outputs plus a linear RGBE backplate |
-| Either source with --check-only | Framing, horizon, seam and pole views with camera metadata |
-
-Backplates default to 2000 × 1000. Match another render size with --width and --height. A flat photograph can guide a new scene. It cannot supply unseen directions. A display-range concept cannot reproduce the radiance of a captured HDR environment.
+On Windows, use `python` if the environment does not provide `python3`. Start a fresh agent session after installation. To update a project install, run `npx skills update artifexia3d -p`. For a global install, use `-g` instead.
 
 ## Try it
 
-> Use ArtIfexia3D to turn this fabric photo into a 240 mm wide swatch. Keep the full rectangle. Give me OpenPBR maps, a displaced GLB with sheen and an HDR softbox environment.
+**Review a textile for KeyShot**
 
-> Turn my WAV into a closed torus with amplitude driving the tube radius. Export a vertex-color GLB.
+> Inspect both sides of this U3M file. Flag missing textures and explain where to connect the available maps in KeyShot. Preserve the scale and rotation recorded for each side.
 
-> Inspect both sides of this U3M textile, flag missing images and explain how to reproduce the front in KeyShot.
+**Build a form from sound**
 
-## What runs locally
+> Turn this WAV into a closed torus. Use 256 samples around the ring. Export a vertex-color GLB and identify where the loudest passage appears.
 
-| Workflow | Outputs |
-| --- | --- |
-| Photo and swatch preparation | Proportional resizing, edge blending, repeat preview |
-| PBR and OpenPBR | PNG maps, ORM, layer masks, labeled grid and ZIP |
-| Material samples | Embedded PBR GLB, vertex-color GLB, UV-mapped OBJ, adjustable relief |
-| Procedural textures | Seeded weave, marble and periodic noise |
-| Procedural geometry | QOFT-inspired fractal relief, cymatics, torus and WAV-driven forms |
-| Lighting | Linear 2:1 Radiance HDR studio environment and tone-mapped PNG |
-| U3M | JSON front/back inventory and local texture path checks |
+### HDRI & Backplate
+
+> Use this panorama to make two 2000 × 2000 backplates. Use a 24 mm lens for the wide shot and a 50 mm lens for the detail, both on a 36 mm sensor. Keep the camera level and report whether the source has enough detail for each shot.
+
+A **backplate** is the flat background behind a rendered product. ArtIfexia3D projects it from the same panorama used for lighting and reflections. The camera can pan, tilt or change focal length from a fixed viewpoint. Moving across the room requires a new capture or a 3D scene.
+
+![Studio panorama with a mint outline around the selected view, its perspective projection and checks of the seam and both poles](docs/examples/softbox-review.png)
+
+*The demo’s review sheet shows the camera view in mint. The clean backplate has no guides.*
+
+Use a full 2:1 equirectangular PNG, JPEG or Radiance `.hdr`. HDR input also produces a linear HDR backplate. Use `--check-only` to inspect a panorama before export. Scenic concepts from text need an image generator in the host agent. A generated PNG lacks the radiance data of a captured HDR environment.
 
 ## Run from a checkout
 
-Use Python 3.10+ and a fresh destination for each run. Install dependencies in your preferred virtual environment.
+The demo runs without an agent or a source photo. Install the Python dependencies above, then run this in a POSIX shell from the repository root. The demo writes to a fresh temporary directory.
 
 ```sh
-python3 -m pip install pillow numpy scipy
-cd skills/artifexia3d
-python3 scripts/studio.py weave linen.png --seed 7
-# Inspect linen.png before deriving passes.
-python3 scripts/maps.py linen.png sample --preset fabric --wrap --workflow openpbr --glb pbr --layers sheen --relief-mm 0.3 --strength 0 --steps 512
-python3 scripts/studio.py studio softbox.hdr --size 4096 --rotate 35
-python3 scripts/backplate.py softbox.hdr view --yaw -10 --pitch 15 --hfov 90 --width 1024
+scripts="$PWD/skills/artifexia3d/scripts"
+demo=$(mktemp -d)
+echo "Demo files in $demo"
+
+python3 -B "$scripts/studio.py" weave "$demo/linen.png" --seed 7
+# Inspect linen.png before deriving the material.
+python3 -B "$scripts/maps.py" "$demo/linen.png" "$demo/sample" --preset fabric --wrap --workflow openpbr --glb pbr --layers sheen --width-mm 240 --relief-mm 0.3 --strength 0 --steps 512
+python3 -B "$scripts/studio.py" studio "$demo/softbox.hdr" --size 4096 --rotate 35
+python3 -B "$scripts/backplate.py" "$demo/softbox.hdr" "$demo/view" --yaw -10 --pitch 15 --hfov 90 --width 1024
 ```
 
-Use --help on each script for controls. The Python helpers run locally. Host agents may have their own data handling policies.
+| Open this file | What to inspect |
+| --- | --- |
+| `sample/repeat.png` | Look for seams where the four copies meet. |
+| `sample/linen.glb` | Orbit the 240 mm swatch and check the raised threads under grazing light. |
+| `sample/linen_maps.zip` | Unpack the individual maps, labeled preview, repeat preview and GLB. |
+| `softbox.hdr` | Load the lighting in the renderer. Use `softbox.png` for a quick preview. |
+| `view/review.png` | Check the framing against the panorama. Use `view/camera.json` to match the camera and `view/backplate.png` or `view/backplate.hdr` as the background. |
+
+The mesh already carries the weave, so `--strength 0` prevents shading the same relief twice. To reproduce the normal map pictured above, omit both `--relief-mm 0.3` and `--strength 0`, and choose a fresh output folder.
 
 ## PBR GLB relief check
 
-With light from above, the upper slopes of both bumps should brighten. Compare the **old export** (left), **1.0.0** (center) and **displaced geometry** (right).
+A valid GLB can still light a raised feature like a dent. With the light above these two bumps, the upper slopes should brighten. Compare the older export on the left with the corrected normal map in the center and the displaced geometry on the right.
 
-![The old export lights the lower slopes. The corrected export and displaced geometry both light the upper slopes.](docs/glb-relief.png)
+![The older export lights the lower slopes. The corrected export and displaced geometry both light the upper slopes.](docs/glb-relief.png)
 
-Godot 4.8 imported the three GLBs. A CPU calculation applied the same directional light to the imported data. The old swatch reversed the vertical component of the normal map in viewers that use supplied tangents. The corrected swatch uses `TANGENT.w = +1` with its +Y normal map. Blender 4.3.2 Cycles rendered both versions alike after recalculating tangents.
+Godot 4.8 imported the three samples. A CPU calculation applied the same directional light to each. The correction in v1.0.0 uses `TANGENT.w = +1` with a +Y normal map. Viewers that recalculate tangents may hide the difference.
 
-## Run the tests
+## Scope and verification
 
-From the repository root, run the suite after installing the Python dependencies.
+- **Material accuracy.** Lighting in a source photo can affect estimated height and roughness. Supply a known physical width and use measured maps when accuracy matters.
+- **KeyShot workflows.** The material, lighting and backplate workflows were tested in KeyShot before the repository was created. ArtIfexia3D prepares the assets and provides setup guidance. Scene assembly and rendering take place in KeyShot.
+- **Other formats.** The material guide covers shader connections for MaterialX and USD Preview Surface.
+- **Local processing.** The Python tools run locally. Check the agent’s data handling settings before sharing client assets.
+
+Run the tests from the repository root.
 
 ```sh
 python3 -B -m unittest discover -s tests -v
 ```
 
-The mesh test reads the embedded normal texture, UVs and tangent frame from a GLB and checks both axes against displaced geometry. Synthetic panoramas exercise projection across the wrap seam, camera tilt, known lens settings, pole sampling, color interpolation, exposure and HDR file handling. Use the review sheet for visual checks on real scenes. The workflow has not been validated inside KeyShot.
+The [test suite](tests) checks GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
-## Scope and verification
+<details>
+<summary>Version 1.0.1 and upgrade notes</summary>
 
-Photo-derived masks are artistic estimates. MaterialX, USD, KeyShot wiring and animation are guided workflows. Host integration, rendering and measured material recovery are outside the local exporters. OBJ files carry geometry and UVs. GLB is the self-contained preview format.
+Re-export WAV tori to use the loudest sample across channels in each segment. U3M inspection now includes image paths regardless of extension. Failed map exports leave no partial output folder. Scripts report invalid input with exit code 2.
 
-Seven sample GLBs passed Khronos glTF Validator with zero errors and warnings. A rectangular test produced informational non-power-of-two notices. A 2000 × 1000 HDR was decoded to floating point and retained values above 1. Tests also checked alpha, ORM order, gloss inversion, ZIP integrity, edge matching and U3M path handling. These checks do not establish compatibility with every renderer.
+For assets made with an unversioned copy, re-export PBR GLBs from the original inputs and remove any green-channel flip added to compensate for inverted relief. Standalone PNGs, vertex-color GLBs and OBJs were unaffected by the tangent correction.
+
+</details>
+
+[MIT License](LICENSE) © 2026 Don Tuttle
