@@ -42,17 +42,35 @@ def jpeg2000_depth(data):
     return max((bits & 127) + 1 for bits in data[42 : 42 + 3 * count : 3])
 
 
+def _avif_tiles(iref, primary):
+    """Find direct inputs of the primary grid, not those of a separate gain map."""
+    if not iref or iref[0] not in (0, 1):
+        return set()
+    # The iref version selects the item ID width. The count is always 16 bits.
+    code = "I" if iref[0] else "H"
+    header = struct.Struct(">" + code + "H")
+    tiles = set()
+    for kind, body in boxes(iref[4:]):
+        if kind == b"dimg":
+            source, count = header.unpack_from(body)
+            if source == primary:
+                tiles.update(struct.unpack_from(f">{count}{code}", body, header.size))
+    return tiles
+
+
 def avif_depth(data):
     """Return the depth of the primary image and any animation.
 
     Other items, such as gain maps, may be deeper without affecting the picture.
     """
     top = dict(boxes(data))
-    configs = []
+    found = []
     if b"meta" in top:
         meta = dict(boxes(top[b"meta"][4:]))
         iprp = list(boxes(meta.get(b"iprp", b"")))
         primary = int.from_bytes(meta.get(b"pitm", b"")[4:], "big")
+        tiles = _avif_tiles(meta.get(b"iref", b""), primary)
+        configs = {}
         props = [p for kind, body in iprp if kind == b"ipco" for p in boxes(body)]
         for ipma in (body for kind, body in iprp if kind == b"ipma"):
             id_size, ref_size = 4 if ipma[0] else 2, 2 if ipma[3] & 1 else 1
@@ -65,12 +83,17 @@ def avif_depth(data):
                     at += ref_size
                     # The top bit marks essential properties. Numbering starts at 1.
                     ref &= (1 << (8 * ref_size - 1)) - 1
-                    if item == primary and ref:
-                        configs.append(props[ref - 1])
-        if b"av1C" not in dict(configs):
-            # A grid has no configuration of its own, so check every item.
-            configs = props
-    found = [body for kind, body in configs if kind == b"av1C"]
+                    if ref and (item == primary or item in tiles):
+                        kind, config = props[ref - 1]
+                        if kind == b"av1C":
+                            configs.setdefault(item, []).append(config)
+        if primary in configs:
+            found = configs[primary]
+        elif tiles and tiles.issubset(configs):
+            found = [config for tile in tiles for config in configs[tile]]
+        else:
+            # Incomplete tile associations cannot rule out a deeper primary.
+            found = [body for kind, body in props if kind == b"av1C"]
     # Animations keep a configuration for each track inside the moov box.
     found += top.get(b"moov", b"").split(b"av1C")[1:]
     # Bit 6 of the third byte means 10-bit. Bit 5 raises that to 12-bit.

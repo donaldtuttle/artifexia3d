@@ -56,6 +56,46 @@ AVIF_10_BIT = (
 )
 
 
+# Two 128 x 64 libavif fixtures. Both the primary and gain map use two
+# 64 x 64 tiles. The tone map's dimensions refer to the full grid.
+AVIF_GRID_8_BIT_GAIN_10_BIT = (
+    "AAAAJGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUJ0bWFwAAACnG1ldGEAAAAAAAAAIWhkbHIA"
+    "AAAAAAAAAHBpY3QAAAAAAAAAAAAAAAAAAAAADnBpdG0AAAAAAAEAAAByaWxvYwAAAABEAAAHAAEA"
+    "AAABAAADBgAAAAgAAgAAAAEAAAM+AAAAGwADAAAAAQAAA1kAAAAbAAQAAAABAAACyAAAAD4ABQAA"
+    "AAEAAAMGAAAACAAGAAAAAQAAAw4AAAAYAAcAAAABAAADJgAAABgAAADAaWluZgAAAAAABwAAABpp"
+    "bmZlAgAAAAABAABncmlkQ29sb3IAAAAAGmluZmUCAAABAAIAAGF2MDFDb2xvcgAAAAAaaW5mZQIA"
+    "AAEAAwAAYXYwMUNvbG9yAAAAABlpbmZlAgAAAAAEAAB0bWFwR01hcAAAAAAZaW5mZQIAAAEABQAA"
+    "Z3JpZEdNYXAAAAAAGWluZmUCAAABAAYAAGF2MDFHTWFwAAAAABlpbmZlAgAAAQAHAABhdjAxR01h"
+    "cAAAAAA8aXJlZgAAAAAAAAAQZGltZwABAAIAAgADAAAAEGRpbWcABAACAAEABQAAABBkaW1nAAUA"
+    "AgAGAAcAAADPaXBycAAAAIlpcGNvAAAAFGlzcGUAAAAAAAAAgAAAAEAAAAAQcGl4aQAAAAADCAgI"
+    "AAAAE2NvbHJuY2x4AAIAAgACgAAAABRpc3BlAAAAAAAAAEAAAABAAAAADGF2MUOBAAwAAAAAEHBp"
+    "eGkAAAAAAwwMDAAAAA5waXhpAAAAAAEKAAAADGF2MUOBAFwAAAAAPmlwbWEAAAAAAAAABwABAwEC"
+    "AwACBAQChQMAAwQEAoUDAAQDAQYDAAUDAQcDAAYEBAeIAwAHBAQHiAMAAAAkZ3JwbAAAABxhbHRy"
+    "AAAAAAAAAAgAAAACAAAABAAAAAEAAAC0bWRhdAAAAAAAQAAAAAAAAAABAAAAAAAAAAEAAAAAAAAA"
+    "AQAAAAAAAAABAAAAAQAAAAEAAAAAAAAAAQAAAAAAAAABAAAAAQCAAEASAAoGGBV//Y1AMgwXwDTR"
+    "ALYZCPlEl+ASAAoGGBV//Y1AMgwXwDTRALYZCOeb9+ASAAoGGBV//YEIMg8XwAkkkkQAtNt6lobP"
+    "EsASAAoGGBV//YEIMg8XwAkkkkQAtNt6hhjnEsA="
+)
+AVIF_GRID_10_BIT_GAIN_8_BIT = (
+    "AAAAJGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUJ0bWFwAAACnG1ldGEAAAAAAAAAIWhkbHIA"
+    "AAAAAAAAAHBpY3QAAAAAAAAAAAAAAAAAAAAADnBpdG0AAAAAAAEAAAByaWxvYwAAAABEAAAHAAEA"
+    "AAABAAADBgAAAAgAAgAAAAEAAAM+AAAAGwADAAAAAQAAA1kAAAAbAAQAAAABAAACyAAAAD4ABQAA"
+    "AAEAAAMGAAAACAAGAAAAAQAAAw4AAAAYAAcAAAABAAADJgAAABgAAADAaWluZgAAAAAABwAAABpp"
+    "bmZlAgAAAAABAABncmlkQ29sb3IAAAAAGmluZmUCAAABAAIAAGF2MDFDb2xvcgAAAAAaaW5mZQIA"
+    "AAEAAwAAYXYwMUNvbG9yAAAAABlpbmZlAgAAAAAEAAB0bWFwR01hcAAAAAAZaW5mZQIAAAEABQAA"
+    "Z3JpZEdNYXAAAAAAGWluZmUCAAABAAYAAGF2MDFHTWFwAAAAABlpbmZlAgAAAQAHAABhdjAxR01h"
+    "cAAAAAA8aXJlZgAAAAAAAAAQZGltZwABAAIAAgADAAAAEGRpbWcABAACAAEABQAAABBkaW1nAAUA"
+    "AgAGAAcAAADPaXBycAAAAIlpcGNvAAAAFGlzcGUAAAAAAAAAgAAAAEAAAAAQcGl4aQAAAAADCgoK"
+    "AAAAE2NvbHJuY2x4AAIAAgACgAAAABRpc3BlAAAAAAAAAEAAAABAAAAADGF2MUOBAEwAAAAAEHBp"
+    "eGkAAAAAAwwMDAAAAA5waXhpAAAAAAEIAAAADGF2MUOBABwAAAAAPmlwbWEAAAAAAAAABwABAwEC"
+    "AwACBAQChQMAAwQEAoUDAAQDAQYDAAUDAQcDAAYEBAeIAwAHBAQHiAMAAAAkZ3JwbAAAABxhbHRy"
+    "AAAAAAAAAAgAAAACAAAABAAAAAEAAAC0bWRhdAAAAAAAQAAAAAAAAAABAAAAAAAAAAEAAAAAAAAA"
+    "AQAAAAAAAAABAAAAAQAAAAEAAAAAAAAAAQAAAAAAAAABAAAAAQCAAEASAAoGGBV//YVAMgwXwCSR"
+    "ALYZCPtYi6ASAAoGGBV//YVAMgwXwCSRALYZCLZ6G6ASAAoGGBV//YkIMg8XwA0000QAtNt6le7r"
+    "8EASAAoGGBV//YkIMg8XwA0000QAtNt6kfez2IA="
+)
+
+
 def riff(audio, claimed=None, channels=1, align=2, bits=16):
     """Build a WAV whose RIFF size always matches the file, whatever the chunks claim."""
     fmt = struct.pack("<IHHIIHH", 16, 1, channels, 8000, 8000 * align, align, bits)
@@ -559,6 +599,27 @@ class TestTools(unittest.TestCase):
                         box(b"iprp", props, ipma),
                     )  # fmt: skip
                     self.assertEqual(avif_depth(box(b"ftyp", b"avif") + meta), first or second)
+
+    def test_avif_grid_uses_primary_tiles_only(self):
+        cases = [(8, AVIF_GRID_8_BIT_GAIN_10_BIT), (10, AVIF_GRID_10_BIT_GAIN_8_BIT)]
+        for depth, encoded in cases:
+            with self.subTest(depth=depth):
+                data = base64.b64decode(encoded)
+                self.assertEqual(avif_depth(data), depth)
+                if "avif" not in features.modules or not features.check("avif"):
+                    continue
+                source = self.dir / f"grid-{depth}.avif"
+                source.write_bytes(data)
+                out = source.with_suffix(".png")
+                r = self.run_tool("material.py", source, "--width", 128, "--output", out)
+                self.assertEqual(source.read_bytes(), data)
+                if depth > 8:
+                    self.assert_clean_error(r, out)
+                    self.assertIn("8-bit", r.stderr)
+                else:
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    with Image.open(source) as original, Image.open(out) as result:
+                        np.testing.assert_array_equal(result, original.convert("RGBA"))
 
     def test_short_extensible_header_does_not_hide_damaged_audio(self):
         pcm = np.arange(1, 2001).astype("<i2").tobytes()
