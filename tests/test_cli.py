@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import warnings
 import zlib
 from pathlib import Path
 from unittest import mock
@@ -34,6 +35,30 @@ def riff(audio, claimed=None, channels=1, align=2, bits=16):
     size = struct.pack("<I", len(audio) if claimed is None else claimed)
     body = b"WAVEfmt " + fmt + b"data" + size + audio
     return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+def chunk(name, data, order="<"):
+    return name + struct.pack(order + "I", len(data)) + data + bytes(len(data) % 2)
+
+
+def container(form, *chunks):
+    body = b"WAVE" + b"".join(chunks)
+    order = ">" if form == b"RIFX" else "<"
+    return form + struct.pack(order + "I", len(body)) + body
+
+
+def fmt_chunk(order="<", kind=1, channels=1, align=2, bits=16, extra=b""):
+    head = (kind, channels, 8000, 8000 * align, align, bits)
+    return chunk(b"fmt ", struct.pack(order + "HHIIHH", *head) + extra, order)
+
+
+def netpbm(magic, maxval, samples, header=b"%s\n4 4\n%d\n"):
+    """Build a 4 x 4 image. P2 and P3 store text, P5 and P6 store bytes."""
+    if magic in (b"P2", b"P3"):
+        body = b" ".join(b"%d" % v for v in samples)
+    else:
+        body = np.asarray(samples, ">u2" if maxval > 255 else "u1").tobytes()
+    return header % (magic, maxval) + body
 
 
 class TestTools(unittest.TestCase):
@@ -369,6 +394,167 @@ class TestTools(unittest.TestCase):
                     r = self.run_tool(*args)
                     self.assert_clean_error(r, self.dir / "out", self.dir / "out.png")
                     self.assertIn("8-bit", r.stderr)
+
+    def assert_netpbm_rejected(self, data, message):
+        source = self.dir / "in.ppm"
+        source.write_bytes(data)
+        for option in (("--width", 8), ("--tile",)):
+            out = self.dir / "out.png"
+            out.unlink(missing_ok=True)
+            r = self.run_tool("material.py", "in.ppm", *option, "--output", out)
+            self.assert_clean_error(r, out)
+            self.assertRegex(r.stderr, message)
+            self.assertEqual(source.read_bytes(), data)
+
+    def test_deep_netpbm_images_are_rejected(self):
+        ramp = np.arange(48) * 1361 % 65536
+        comments = b"%s # 255\n4\t# wide\r4\r\n# maximum 255\n %d\n"
+        for reason, data in [
+            ("P6 16-bit", netpbm(b"P6", 65535, ramp)),
+            ("P6 just over 8-bit", netpbm(b"P6", 256, ramp % 257)),
+            ("P6 with only low values", netpbm(b"P6", 65535, ramp % 200)),
+            ("P6 with comments", netpbm(b"P6", 65535, ramp, comments)),
+            ("P3 16-bit", netpbm(b"P3", 65535, ramp)),
+            ("P3 10-bit", netpbm(b"P3", 1023, ramp % 1024)),
+            ("P5 16-bit", netpbm(b"P5", 65535, ramp[:16])),
+            ("P2 10-bit", netpbm(b"P2", 1023, ramp[:16] % 1024)),
+        ]:
+            with self.subTest(reason=reason):
+                self.assert_netpbm_rejected(data, "8-bit")
+
+    def test_8_bit_netpbm_images_are_still_read(self):
+        ramp = np.arange(48) * 5
+        comments = b"%s # 65535\n4\t# wide\r4\r\n# maximum 65535\n %d\n"
+        gray = np.repeat(ramp[:16], 3)
+        for reason, data, expected in [
+            ("P6", netpbm(b"P6", 255, ramp), ramp),
+            ("P6 with comments", netpbm(b"P6", 255, ramp, comments), ramp),
+            ("P6 with a low maximum", netpbm(b"P6", 51, ramp // 5), ramp),
+            ("P3", netpbm(b"P3", 255, ramp), ramp),
+            ("P5", netpbm(b"P5", 255, ramp[:16]), gray),
+            ("P2", netpbm(b"P2", 255, ramp[:16]), gray),
+            ("P4", b"P4\n4 4\n" + b"\xa0" * 4, np.tile(np.repeat([0, 255], 3), 8)),
+        ]:
+            with self.subTest(reason=reason):
+                (self.dir / "in.ppm").write_bytes(data)
+                out = self.dir / f"{reason}.png"
+                r = self.run_tool("material.py", "in.ppm", "--width", 4, "--output", out)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                with Image.open(out) as im:
+                    pixels = np.asarray(im.convert("RGB")).ravel()
+                np.testing.assert_array_equal(pixels, expected)
+
+    def test_damaged_netpbm_files_give_a_short_error(self):
+        for reason, data in [
+            ("no size", b"P6"),
+            ("no maximum", b"P6\n4 4\n"),
+            ("unfinished comment", b"P6\n4 4\n# 255"),
+            ("zero maximum", b"P6\n4 4\n0\n" + bytes(48)),
+            ("oversized maximum", b"P6\n4 4\n65536\n" + bytes(96)),
+            ("maximum is not a number", b"P6\n4 4\nabc\n" + bytes(48)),
+            ("missing pixels", b"P6\n4 4\n255\n" + bytes(20)),
+            ("missing 16-bit pixels", b"P6\n4 4\n65535\n" + bytes(20)),
+        ]:
+            with self.subTest(reason=reason):
+                self.assert_netpbm_rejected(data, "material.py: error: .")
+
+    def test_ds64_outside_rf64_does_not_hide_damaged_audio(self):
+        for form, order in ((b"RIFF", "<"), (b"RIFX", ">")):
+            pcm = np.arange(1, 2001).astype(order + "i2").tobytes()
+            fmt, data = fmt_chunk(order), chunk(b"data", pcm, order)
+            # A zero RIFF size would stop the check before it reaches the audio.
+            ds64 = chunk(b"ds64", bytes(28), order)
+            for reason, chunks in [
+                ("two audio chunks", (fmt, data, chunk(b"data", pcm[:200], order))),
+                ("missing audio", (fmt, b"data", struct.pack(order + "I", 9000), pcm)),
+                ("half a sample", (fmt, chunk(b"data", pcm[:-1], order))),
+                (
+                    "half a stereo frame",
+                    (fmt_chunk(order, channels=2, align=4),
+                     chunk(b"data", pcm[:-2], order)),
+                ),
+                ("stereo in a mono block", (fmt_chunk(order, channels=2), data)),
+            ]:  # fmt: skip
+                with self.subTest(form=form, reason=reason):
+                    errors = []
+                    for extra in ((), (ds64,)):
+                        wav = container(form, *extra, *chunks)
+                        (self.dir / "bad.wav").write_bytes(wav)
+                        out = self.dir / "t.glb"
+                        out.unlink(missing_ok=True)
+                        r = self.run_tool("studio.py", "torus", out, "--wav", "bad.wav")
+                        self.assert_clean_error(r, out)
+                        errors.append(r.stderr)
+                    self.assertEqual(*errors)
+
+    def test_ds64_outside_rf64_does_not_reject_valid_audio(self):
+        path = self.dir / "a.wav"
+        for form, order in ((b"RIFF", "<"), (b"RIFX", ">")):
+            pcm = np.arange(1, 2001).astype(order + "i2").tobytes()
+            fmt, data = fmt_chunk(order), chunk(b"data", pcm, order)
+            path.write_bytes(container(form, fmt, data))
+            expected = waveform(path, 32)
+            for size in (0, 4, 15, 28):
+                ds64 = chunk(b"ds64", b"\xff" * size, order)
+                for chunks in ((ds64, fmt, data), (fmt, data, ds64)):
+                    with self.subTest(form=form, size=size, first=chunks[0][:4]):
+                        path.write_bytes(container(form, *chunks))
+                        with warnings.catch_warnings():
+                            # SciPy warns about any chunk it does not know.
+                            warnings.simplefilter("ignore")
+                            actual = waveform(path, 32)
+                        np.testing.assert_array_equal(actual, expected)
+
+    def test_rf64_uses_only_its_leading_ds64(self):
+        # Older SciPy releases cannot read RF64, so test the check on its own.
+        pcm = np.arange(2000, dtype="<i2").tobytes()
+        fmt, data = fmt_chunk(), chunk(b"data", pcm)
+        path = self.dir / "long.wav"
+
+        def write(*chunks, audio=len(pcm), extra=b""):
+            body = b"".join(chunks)
+            sizes = struct.pack("<QQQI", 40 + len(extra) + len(body), audio, 0, 0)
+            # SciPy skips no padding byte here, whatever the size.
+            head = b"ds64" + struct.pack("<I", 28 + len(extra)) + sizes + extra
+            path.write_bytes(b"RF64" + b"\xff" * 4 + b"WAVE" + head + body)
+
+        stray = chunk(b"ds64", bytes(28))
+        for extra in (b"", b"x", bytes(12)):
+            with self.subTest(extra=len(extra)):
+                write(fmt, stray, data, extra=extra)
+                check_wav(path)
+                write(fmt, stray, data, data, extra=extra)
+                with self.assertRaisesRegex(ValueError, "more than one"):
+                    check_wav(path)
+                write(fmt, stray, data, audio=9000, extra=extra)
+                with self.assertRaisesRegex(ValueError, "Truncated"):
+                    check_wav(path)
+
+    def test_common_wav_encodings_give_the_same_envelope(self):
+        ints = np.arange(1, 2001, dtype="<i4") * 8
+        path = self.dir / "a.wav"
+        plain = ints.astype("<i2").tobytes()
+        path.write_bytes(container(b"RIFF", fmt_chunk(), chunk(b"data", plain)))
+        expected = waveform(path, 32)
+        packed = (ints << 8).astype("<i4").view("u1").reshape(-1, 4)[:, :3].tobytes()
+        guid = b"\0\0\0\0\x10\0\x80\0\0\xaa\0\x38\x9b\x71"
+        extensible = struct.pack("<HHIH", 22, 16, 4, 1) + guid
+        for reason, form, fmt, audio in [
+            ("float", b"RIFF", fmt_chunk(kind=3, align=4, bits=32),
+             (ints / 32768).astype("<f4").tobytes()),
+            ("stereo", b"RIFF", fmt_chunk(channels=2, align=4),
+             np.stack([ints, -ints], 1).astype("<i2").tobytes()),
+            ("packed 24-bit", b"RIFF", fmt_chunk(align=3, bits=24), packed),
+            ("extensible", b"RIFF", fmt_chunk(kind=0xFFFE, extra=extensible), plain),
+            ("big-endian", b"RIFX", fmt_chunk(">"), ints.astype(">i2").tobytes()),
+        ]:  # fmt: skip
+            with self.subTest(reason=reason):
+                order = ">" if form == b"RIFX" else "<"
+                path.write_bytes(container(form, fmt, chunk(b"data", audio, order)))
+                np.testing.assert_allclose(waveform(path, 32), expected, rtol=1e-6)
+        path.write_bytes(container(b"RIFF", fmt_chunk(kind=2), chunk(b"data", plain)))
+        with self.assertRaisesRegex(ValueError, "ADPCM"):
+            waveform(path, 32)
 
     def test_documented_commands_use_absolute_paths(self):
         # Relative outputs would land inside the installed skill directory.

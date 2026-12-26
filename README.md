@@ -130,7 +130,13 @@ python3 -B -m unittest discover -s tests -v
 The [test suite](tests) checks GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.0.3 and upgrade notes</summary>
+<summary>Version 1.0.4 and upgrade notes</summary>
+
+**1.0.4**
+
+- `material.py` rejects PPM images with a maximum value above 255, in binary and text form. It used to reduce them to 8-bit without a message. Convert them in a color-managed application first. The depth check covers PNG, TIFF and Netpbm files, not every format Pillow can open.
+- A stray `ds64` chunk in a WAV file no longer hides missing audio, a second audio chunk or a wrong block size. Re-export any torus made from such a file.
+- Valid exports are unchanged.
 
 **1.0.3**
 

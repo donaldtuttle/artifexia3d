@@ -48,17 +48,20 @@ def check_wav(path):
         riff = f.read(12)
         order = ">" if riff[:4] == b"RIFX" else "<"
         # Read as far as SciPy does: up to the RIFF size, or the ds64 size in RF64.
+        # Only RF64 uses ds64, as its first chunk. Elsewhere it is unknown metadata.
         rf64 = riff[:4] == b"RF64"
-        limit = end if rf64 else struct.unpack(order + "4xI4x", riff)[0] + 8
-        long_size = align = None
+        if rf64:
+            skip, riff_size, long_size = struct.unpack("<4xIQQ", f.read(24))
+            f.seek(20 + skip)
+        else:
+            riff_size = struct.unpack(order + "4xI4x", riff)[0]
+        limit = riff_size + 8
+        align = None
         found = False
         while f.tell() < limit and len(head := f.read(8)) == 8:
             name, size = head[:4], struct.unpack(order + "I", head[4:])[0]
             start = f.tell()
-            if name == b"ds64":
-                long_riff, long_size = struct.unpack("<QQ", f.read(16))
-                limit = long_riff + 8
-            elif name == b"fmt ":
+            if name == b"fmt ":
                 kind, channels, align, bits = struct.unpack(
                     order + "HH8xHH", f.read(16)
                 )
@@ -74,7 +77,7 @@ def check_wav(path):
                 if found:
                     raise ValueError("WAV file has more than one audio chunk")
                 found = True
-                if rf64 and long_size is not None:
+                if rf64:
                     size = long_size
                 if size > end - start:
                     raise ValueError("Truncated WAV file")
