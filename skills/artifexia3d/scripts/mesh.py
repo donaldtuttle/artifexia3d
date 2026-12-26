@@ -130,7 +130,7 @@ def export(path, mesh, maps=None, vertex=False, extensions=()):
         attrs["TEXCOORD_0"] = acc(uv, "VEC2")
         tangent = np.array([1.0, 0, 0]) - n * n[:, 0:1]
         tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
-        attrs["TANGENT"] = acc(np.column_stack((tangent, -np.ones(len(n)))), "VEC4")
+        attrs["TANGENT"] = acc(np.column_stack((tangent, np.ones(len(n)))), "VEC4")
         base = maps["base_color"].copy()
         if "opacity" in maps:
             base.putalpha(maps["opacity"])
