@@ -1,0 +1,40 @@
+---
+name: artifexia3d
+description: Create PBR texture maps from material photos or approved generated swatches. Use for ArtIfexia3D, KeyShot material setup, OpenPBR layers, glTF ORM packing, height and normal map adjustments, or textile and leather look development.
+---
+
+# ArtIfexia3D
+
+## Start with the surface
+
+- For a new texture from text, create only a straight-on base color swatch with even diffuse lighting, no baked highlights, shadows or perspective. Show it and wait for approval before deriving maps.
+- For an uploaded texture and a request for maps, work directly from the current original. Preserve aspect, borders and resolution. Never reuse an earlier preview. Honor no-crop and pixel-preservation requests. Avoid altering the source.
+- Identify the target and material. Use core metallic/roughness for glTF or basic PBR. Use OpenPBR for layered surfaces. If the choice materially affects the result and is unclear, ask which workflow they want. Answer setup questions directly without generating files.
+
+## Generate maps
+
+Use the bundled Python helper from the installed skill directory with NumPy, SciPy and Pillow available. Use a fresh output folder. Run only when image processing is permitted.
+
+```sh
+python3 scripts/maps.py swatch.png output --workflow core --detail auto --material dielectric
+```
+
+- Use 8-bit sRGB PNG or JPEG inputs. Treat the original color as a base color candidate. Identify residual lighting. Height from L* assumes bright areas are raised. Use --invert for recessed bright marks. Treat relief, AO, roughness and lobe masks as estimates. Never infer measured dimensions, IOR or composition from brightness.
+- Prefer --detail fine for weave and pores (Scharr), balanced for wood (Sobel 3), chunky for broad forms (Sobel 7). Auto uses Laplacian response. User choice wins. Reduce --strength for noisy relief. Inspect normal direction under grazing light when possible.
+- Use --material metal for bare metal only. Treat fabric, leather and painted surfaces as dielectric. For mixed surfaces replace the constant metalness with a verified mask and repack ORM. Use --roughness 0.18 as a starting point for patent leather or 0.75 for cloth. Use --workflow openpbr for additional candidate masks. Keep unused lobes off.
+- For a single requested pass, deliver only that pass. For revisions reload the original and change only requested parameters. For seamless requests inspect a 2 by 2 repeat and resolve edge discontinuities before claiming seamless output.
+
+## Connect and verify
+
+| Map | KeyShot / OpenPBR | glTF |
+| --- | --- | --- |
+| Base color | Color / base_color, sRGB | baseColorTexture |
+| Normal | Bump in normal map mode / geometry_normal via tangent decode | normalTexture, +Y |
+| Roughness | Roughness / specular_roughness | ORM green |
+| Metalness | Compatible metal control or material blend / base_metalness | ORM blue |
+| AO | Optional occlusion, avoid double darkening | ORM red via occlusionTexture |
+| Height | Bump or scaled displacement, verify actual units | No core displacement slot |
+
+Read scalar and normal data as linear. For DirectX invert green once. Use actual alpha for opacity. For GLB, bind ORM to both metallicRoughnessTexture and occlusionTexture, include UVs and embed images. Check image references, material assignment and a viewer before reporting compatibility. A map ZIP is not an exported scene.
+
+Check dimensions, RGB order, flat normals and packed channels. Deliver a ZIP first, then a labeled preview and relevant individual maps. State settings and any unverified assumptions. Keep source photos local unless the user requests sharing.
