@@ -229,6 +229,8 @@ def main():
         run(p)
     except (OSError, ValueError, Image.DecompressionBombError) as exc:
         p.error(str(exc))
+    except NotImplementedError as exc:
+        p.error(f"Unsupported image format ({exc}). Convert it to 8-bit PNG or JPEG first.")
     except MemoryError:
         p.error("Not enough memory for this input")
 
