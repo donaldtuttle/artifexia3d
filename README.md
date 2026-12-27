@@ -1,6 +1,10 @@
 # ArtIfexia3D
 
-**ArtIfexia3D is an AI agent skill for 3D product visualization.** It pairs natural-language instructions with local Python tools to create procedural 3D models, build editable materials with procedural texture mapping, and generate studio lighting with matching backgrounds.
+[![skills.sh installs](https://skills.sh/b/donaldtuttle/artifexia3d)](https://skills.sh/donaldtuttle/artifexia3d)
+
+**ArtIfexia3D is an AI agent skill for procedural 3D modeling and product visualization.** Describe a weave or marble pattern in plain language to generate procedural textures, or start with a material photo. The local Python tools build editable PBR texture maps from either source. Textured GLB exports bundle the mesh and maps in one file at the scale you specify.
+
+You can also build a studio lighting setup for KeyShot and generate matching backplates from the same HDRI.
 
 [Install](#install-or-update) · [Run the demo](#run-from-a-checkout) · [Benchmark](#cross-platform-reproducibility) · [View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [MIT license](LICENSE)
 
@@ -124,6 +128,12 @@ python3 -m pip install pillow numpy scipy
 On Windows, use `python` if the environment does not provide `python3`. Start a fresh agent session after installation. To update a project install, run `npx skills update artifexia3d -p`. For a global install, use `-g` instead.
 
 ## Try it
+
+**Compare terrain detail in two GLB exports**
+
+> Generate fractal terrain with seed 7. Export a 97 × 97 vertex grid for the preview and a 193 × 193 grid for the close-up. Keep the width and phase fixed. Report the triangle count and file size of each GLB.
+
+The preview has 18,432 triangles and the close-up has 73,728. The finer grid adds smaller ridges, so heights can differ even where the two grids line up.
 
 **Review a textile for KeyShot**
 

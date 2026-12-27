@@ -4,7 +4,7 @@ license: MIT
 compatibility: Python 3.10+ with Pillow, NumPy and SciPy for the local scripts.
 metadata:
   version: "1.0.7"
-description: Use ArtIfexia3D for material photos, PBR and OpenPBR texture sets, seamless swatches, KeyShot shader setup, U3M inspection, glTF and GLB exports, displaced OBJ surfaces, procedural weave, marble and noise patterns, procedural 3D meshes such as fractal terrain and cymatic plates, QOFT-inspired geometry, audio-reactive torus models, HDRI studio lighting, scenic 360 panoramas, matched perspective backplates, camera framing and environment seam checks.
+description: Use ArtIfexia3D for procedural 3D modeling, procedural textures, PBR materials and GLB exports. Generate weave, marble and noise patterns or turn material photos into PBR texture maps and OpenPBR layers. Export displaced swatches as textured GLB or UV-mapped OBJ files. Model fractal terrain, cymatic plates, QOFT-inspired geometry and audio-reactive tori. Use for seamless swatches, glTF ORM packing, KeyShot shader setup, U3M inspection, HDRI studio lighting, scenic 360 panoramas, matched perspective backplates, camera framing and environment seam checks.
 ---
 
 # ArtIfexia3D
