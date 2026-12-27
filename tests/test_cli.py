@@ -5,6 +5,7 @@ import io
 import json
 import re
 import shlex
+import shutil
 import struct
 import subprocess
 import sys
@@ -793,6 +794,33 @@ class TestTools(unittest.TestCase):
         path.write_bytes(container(b"RIFF", fmt_chunk(kind=2), chunk(b"data", plain)))
         with self.assertRaisesRegex(ValueError, "ADPCM"):
             waveform(path, 32)
+
+    def test_unsupported_dds_gives_a_short_error(self):
+        # Pillow raises NotImplementedError for these. Each tool must report it cleanly.
+        renamed = self.dds(bytes(128), dxgi=10)
+        fourcc = bytearray(self.dds(bytes(16), dxgi=95))
+        fourcc[84:88] = b"ABCD"
+        for name, data in [
+            ("dx10.dds", self.dds(bytes(128), dxgi=10)),
+            ("fourcc.dds", bytes(fourcc)),
+            ("renamed.png", renamed),
+        ]:
+            (self.dir / name).write_bytes(data)
+            cases = [
+                ("material.py", name, "--tile", "--output", "out.png"),
+                ("maps.py", name, "out"),
+                ("backplate.py", name, "out"),
+            ]
+            for args in cases:
+                with self.subTest(file=name, tool=args[0]):
+                    out = self.dir / args[-1]
+                    if out.is_dir():
+                        shutil.rmtree(out)
+                    out.unlink(missing_ok=True)
+                    r = self.run_tool(*args)
+                    self.assert_clean_error(r, out)
+                    self.assertIn("Unsupported image format", r.stderr)
+                    self.assertEqual((self.dir / name).read_bytes(), data)
 
     def test_documented_commands_use_absolute_paths(self):
         # Relative outputs would land inside the installed skill directory.

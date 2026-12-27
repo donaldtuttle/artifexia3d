@@ -130,7 +130,13 @@ python3 -B -m unittest discover -s tests -v
 The [test suite](tests) checks GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.0.6 and upgrade notes</summary>
+<summary>Version 1.0.7 and upgrade notes</summary>
+
+**1.0.7**
+
+- `material.py`, `maps.py` and `backplate.py` report unsupported image formats, such as some DDS variants, with exit code 2 and a short message. They used to crash with a Python traceback and exit code 1. No output is written in either case.
+- Apple icon files (`.icns`) are not checked for depth. An icon with an embedded 16-bit JPEG 2000 image is still converted to 8-bit without a message. Convert icons in a color-managed application first.
+- Valid inputs give the same output as before.
 
 **1.0.6**
 
