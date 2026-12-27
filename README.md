@@ -2,7 +2,7 @@
 
 **ArtIfexia3D is an AI agent skill for 3D product visualization.** It pairs natural-language instructions with local Python tools to create procedural 3D models, build editable materials with procedural texture mapping, and generate studio lighting with matching backgrounds.
 
-[Install](#install-or-update) · [Run the demo](#run-from-a-checkout) · [View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [MIT license](LICENSE)
+[Install](#install-or-update) · [Run the demo](#run-from-a-checkout) · [Benchmark](#cross-platform-reproducibility) · [View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [MIT license](LICENSE)
 
 > Use this photo of a 240 mm wide upholstery swatch. Keep the full frame. Create a 2 × 2 repeat preview, an OpenPBR texture set and a 3D sample with a little sheen.
 
@@ -41,6 +41,71 @@ An artist can increase roughness to soften the highlights and project a narrower
 | A 360° panorama | A perspective backplate, camera settings and a review sheet for the horizon, seam and poles. |
 
 [Material guide](skills/artifexia3d/references/materials.md) · [Procedural studio](skills/artifexia3d/references/studio.md) · [Environments and backplates](skills/artifexia3d/references/backplates.md)
+
+## Cross-platform reproducibility
+
+**ChatGPT, Claude and Grok produced identical mesh data, byte for byte**, when each ran the same two ArtIfexia3D commands. The December 2026 fixed-settings test covered one weave pattern, seed 41 and one run per platform.
+
+### Fixed settings · ART-FABRIC-001
+
+Each platform generated a 240 × 240 mm swatch with 66,049 vertices and 131,072 triangles. Resampling the 1,024 × 1,024 height map to the 257 × 257 mesh grid reduced the 0.30 mm relief setting to 0.264706 mm of measured peak-to-valley relief.
+
+| Compared across all three exports | Result |
+| --- | --- |
+| Positions, normals, triangle indices, UVs and tangents | All 4,743,216 bytes matched |
+| Material definitions | Identical |
+| Decoded base color, height and normal maps | Identical pixels |
+| Packed ORM and sheen maps | Relative to ChatGPT, 21 ORM pixels differed in Grok’s output and 2 sheen pixels in Claude’s. Each difference was one 8-bit level. |
+| Complete GLB files | Different file hashes. All three passed Khronos glTF validation. |
+
+<details>
+<summary>Reproduce the mesh and check its SHA-256</summary>
+
+Use [the tested v1.0.7 checkout](https://github.com/donaldtuttle/artifexia3d/tree/d27986ebb2286c9a36045fcc71f8d39ffe2992b2) with the [Python dependencies](#install-or-update) installed. Run this in a POSIX shell from the repository root.
+
+```sh
+scripts="$PWD/skills/artifexia3d/scripts"
+work=$(mktemp -d)
+python3 -B "$scripts/studio.py" weave "$work/fabric.png" --size 1024 --seed 41
+python3 -B "$scripts/maps.py" "$work/fabric.png" "$work/out" --workflow openpbr --preset fabric --material dielectric --detail fine --roughness 0.75 --wrap --glb pbr --layers sheen --width-mm 240 --steps 256 --relief-mm 0.30 --strength 0
+echo "$work/out/fabric.glb"
+```
+
+For this export, each accessor occupies one tightly packed buffer view. The following check hashes the five views in accessor order, excluding the GLB header, JSON and encoded images.
+
+```sh
+python3 - "$work/out/fabric.glb" <<'PY'
+import hashlib, json, struct, sys
+from pathlib import Path
+
+glb = Path(sys.argv[1]).read_bytes()
+size = struct.unpack_from("<I", glb, 12)[0]
+doc = json.loads(glb[20:20 + size])
+payload = memoryview(glb)[28 + size:]
+mesh = hashlib.sha256()
+for accessor in doc["accessors"]:
+    view = doc["bufferViews"][accessor["bufferView"]]
+    start = view.get("byteOffset", 0)
+    mesh.update(payload[start:start + view["byteLength"]])
+print(mesh.hexdigest())
+PY
+```
+
+Expected mesh SHA-256
+
+```text
+b72467b8138f2cd104a43ae70e45cc0eda2f889bd39958dbc466229e7d0dbc44
+```
+
+</details>
+
+### Open-ended prompt · 150 mm swatch
+
+A second test asked each platform for a 150 mm square of woven fabric with subtly raised threads for a close-up render. Each chose its own approach. All three delivered the requested dimensions and passed Khronos validation.
+
+Claude then replayed each documented workflow, including custom code, in one environment. **All three replays matched their respective original meshes exactly.** Two also matched every texture pixel. The third differed by one 8-bit level in 73 pixels. One complete GLB matched byte for byte.
+
+To reproduce a particular design, save the script revision, commands, seeds, dependency versions and any custom code alongside the asset. The open-ended prompt alone produced three different designs.
 
 ## Install or update
 
