@@ -822,6 +822,17 @@ class TestTools(unittest.TestCase):
                     self.assertIn("Unsupported image format", r.stderr)
                     self.assertEqual((self.dir / name).read_bytes(), data)
 
+    def test_output_extensions_ignore_case(self):
+        for args in [
+            ("studio.py", "noise", self.dir / "a.PNG", "--size", "64"),
+            ("studio.py", "studio", self.dir / "b.HDR", "--size", "64"),
+            ("material.py", "swatch.png", "--width", "32", "--output", self.dir / "c.PNG"),
+        ]:
+            r = self.run_tool(*args)
+            self.assertEqual(r.returncode, 0, r.stderr)
+        for name in ("a.PNG", "b.HDR", "b.png", "c.PNG"):
+            self.assertTrue((self.dir / name).is_file(), name)
+
     def test_documented_commands_use_absolute_paths(self):
         # Relative outputs would land inside the installed skill directory.
         media = re.compile(r"\.(png|jpe?g|hdr|glb|obj|wav|u3m)$")

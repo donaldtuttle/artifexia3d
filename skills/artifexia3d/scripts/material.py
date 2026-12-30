@@ -85,7 +85,7 @@ def run(p):
     if a.source.suffix.lower() == ".u3m":
         inspect(a.source)
         return
-    if not a.output or a.output.suffix != ".png" or not (a.tile or a.width):
+    if not a.output or a.output.suffix.lower() != ".png" or not (a.tile or a.width):
         p.error("Supply --output new.png and --tile or --width N")
     with Image.open(a.source) as src:
         require_8_bit(src, a.source)
