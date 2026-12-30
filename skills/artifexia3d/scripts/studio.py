@@ -170,14 +170,25 @@ def run(p):
         "kind",
         choices=["weave", "marble", "noise", "torus", "cymatics", "fractal", "studio"],
     )
-    p.add_argument("output", type=Path)
-    p.add_argument("--size", type=int)
-    p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--distance", type=float, default=0)
-    p.add_argument("--phase", type=float, default=0)
-    p.add_argument("--wav", type=Path)
-    p.add_argument("--rotate", type=float, default=0)
-    p.add_argument("--ev", type=float, default=0)
+    p.add_argument(
+        "output", type=Path, help="New .png texture, .glb or .obj mesh, or .hdr light"
+    )
+    p.add_argument(
+        "--size",
+        type=int,
+        help="Texture pixels (default 512), mesh vertices per side (128) "
+        "or HDR width (2000). A sheet has size - 1 segments per side",
+    )
+    p.add_argument("--seed", type=int, default=0, help="For textures and fractal")
+    p.add_argument(
+        "--distance", type=float, default=0, help="Mesh observer distance, lowers relief"
+    )
+    p.add_argument(
+        "--phase", type=float, default=0, help="Mesh phase in radians, ignored with --wav"
+    )
+    p.add_argument("--wav", type=Path, help="Recording that shapes the torus")
+    p.add_argument("--rotate", type=float, default=0, help="Studio light turn in degrees")
+    p.add_argument("--ev", type=float, default=0, help="Studio light exposure in stops")
     a = p.parse_args()
     out = a.output
     if out.exists() or out.is_symlink() or (a.wav and a.kind != "torus"):
@@ -186,7 +197,7 @@ def run(p):
         n = a.size or 2000
         preview = out.with_suffix(".png")
         if (
-            out.suffix != ".hdr"
+            out.suffix.lower() != ".hdr"
             or n % 2
             or not 64 <= n <= 4096
             or not -16 <= a.ev <= 16
@@ -206,7 +217,7 @@ def run(p):
             raise
     elif a.kind in ("weave", "noise", "marble"):
         n = a.size or 512
-        if out.suffix != ".png" or not 64 <= n <= 4096:
+        if out.suffix.lower() != ".png" or not 64 <= n <= 4096:
             p.error("Choose a PNG at 64..4096 px")
         image = texture(a.kind, n, a.seed)
         with new_file(out) as f:

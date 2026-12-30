@@ -205,7 +205,13 @@ python3 -B -m unittest discover -s tests -v
 The [test suite](tests) checks GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.0.8 and upgrade notes</summary>
+<summary>Version 1.0.9 and upgrade notes</summary>
+
+**1.0.9**
+
+- `studio.py` and `material.py` accept output extensions in any letter case, such as `.PNG` and `.HDR`. They used to reject them.
+- `studio.py --help` describes every option. For meshes, `--size` counts vertices per side, so a terrain or plate at 97 has 96 segments.
+- Commands that worked before give the same output.
 
 **1.0.8**
 
