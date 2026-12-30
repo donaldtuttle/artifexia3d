@@ -205,7 +205,12 @@ python3 -B -m unittest discover -s tests -v
 The [test suite](tests) checks GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.0.7 and upgrade notes</summary>
+<summary>Version 1.0.8 and upgrade notes</summary>
+
+**1.0.8**
+
+- The skill description now highlights procedural 3D modeling, procedural textures, PBR materials and GLB exports.
+- Both the [original 1.0.7](https://github.com/donaldtuttle/artifexia3d/commit/d27986ebb2286c9a36045fcc71f8d39ffe2992b2) and the [revised description](https://github.com/donaldtuttle/artifexia3d/commit/d514f2d19d6cd029a0df3977e31e1c904fd3674d) shipped as 1.0.7. Version 1.0.8 identifies the revised description. The Python scripts are unchanged.
 
 **1.0.7**
 
