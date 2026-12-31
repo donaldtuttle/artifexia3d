@@ -40,15 +40,19 @@ An artist can increase roughness to soften the highlights and project a narrower
 | A U3M textile file | An inventory of both sides, with local images, missing files and external or unsafe paths identified. |
 | A pattern and a seed | Repeatable weave, marble or noise textures applied to a UV-mapped swatch at a specified width. |
 | A shape and its parameters | QOFT-inspired fractal relief, cymatic plates and closed tori. |
+| Dimensions in millimeters | A bottle, jar, case or knob with real wall thickness, rounded edges and UVs. |
+| Part names and a sentence such as “lid sits on body” | Parts placed by their measured size, a fitted camera and a glTF light rig. |
+| A part name | A hinge, knob, button press or exploded view that opens and closes. |
+| A terrain GLB | An FPV camera flight that banks into turns and keeps its distance from the ground. |
 | A self-contained GLB | An animated turntable with a configurable pivot. Existing clips, materials and textures are preserved. |
 | Any self-contained GLB | Front, side, top and 3/4 views in one image, plus a report on size, holes, flipped faces, floating parts and missing UVs. |
 | A GLB made by these scripts and one change | The same model with only that setting changed. No need to repeat the original prompt. |
 | A wave direction, loop duration and seed | An animated ocean GLB with morph targets and an optional floating ring. |
-| A WAV recording | A 3D ring whose tube thickens at louder passages. The mesh contains no audio. |
+| A WAV recording | A 3D ring whose tube thickens at louder passages, or up to three parts that move with the kick, bass and hats. The GLB contains no audio. |
 | A studio lighting brief | A linear Radiance HDR environment with a warm key, cool fill and rim light, plus a PNG preview. |
 | A 360° panorama | A perspective backplate, camera settings and a review sheet for the horizon, seam and poles. |
 
-[Material guide](skills/artifexia3d/references/materials.md) · [Procedural studio](skills/artifexia3d/references/studio.md) · [Environments and backplates](skills/artifexia3d/references/backplates.md)
+[Products and motion](skills/artifexia3d/references/product-workflows.md) · [Material guide](skills/artifexia3d/references/materials.md) · [Procedural studio](skills/artifexia3d/references/studio.md) · [Environments and backplates](skills/artifexia3d/references/backplates.md)
 
 ## Cross-platform reproducibility
 
@@ -141,6 +145,14 @@ On Windows, use `python` if the environment does not provide `python3`. Start a 
 
 > Inspect this GLB. Show me the four views, then list anything I should fix before rendering or 3D printing.
 
+**Build and open a case**
+
+> Build a 120 × 78 × 56 mm case with 2.4 mm walls and a fluted knob centered on its right side. Add three-point lights and open the lid by 96 degrees.
+
+**Fly over a landscape**
+
+> Generate fractal terrain with seed 7. Fly an FPV camera over it in an eight-second figure eight, 12 mm above the ground.
+
 **Change a finished model**
 
 > Make the waves in this ocean GLB half as high. Keep everything else the same.
@@ -224,10 +236,16 @@ Run the tests from the repository root.
 python3 -B -m unittest discover -s tests -v
 ```
 
-The [test suite](tests) checks model faults, exact rebuilds, GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
+The [test suite](tests) checks model faults, exact rebuilds, product dimensions, part motion, flight clearance, GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.3.0 and upgrade notes</summary>
+<summary>Version 1.4.0 and upgrade notes</summary>
+
+**1.4.0**
+
+- Added `product.py`, `assemble.py`, `product_lighting.py`, `motion.py`, `audio_motion.py` and `flythrough.py`. They work in millimeters and can be chained, with each other and with the older scripts.
+- `remake.py` can change any step of such a chain, including one part of an assembly.
+- A turntable or motion added to a model from another app no longer needs that model for a rebuild. The GLB keeps a copy of its scene description. That added 9 KB to a 4.5 MB model and 23 KB to a 9.6 MB one.
 
 **1.3.0**
 

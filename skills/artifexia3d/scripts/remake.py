@@ -15,17 +15,44 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image
 
+import assemble
+import audio_motion
+import flythrough
 import maps
+import motion
 import ocean
+import product
+import product_lighting
 import recipe
 import studio
 import turntable
 from files import new_file
 
-MODULES = dict(studio=studio, ocean=ocean, maps=maps, turntable=turntable)
-# Files that each script reads. Only the person running this can supply them.
+MODULES = dict(
+    studio=studio,
+    ocean=ocean,
+    maps=maps,
+    product=product,
+    turntable=turntable,
+    assemble=assemble,
+    product_lighting=product_lighting,
+    motion=motion,
+    audio_motion=audio_motion,
+    flythrough=flythrough,
+)
+# Files that each script reads. Only the person running this can supply them, apart from copies
+# inside the GLB. A script with an "input" can also continue the step before it.
 INPUTS = dict(
-    studio=["wav"], ocean=[], maps=["source", "height", "metal_mask"], turntable=["input"]
+    studio=["wav"],
+    ocean=[],
+    maps=["source", "height", "metal_mask"],
+    product=[],
+    turntable=["input"],
+    assemble=["input"],
+    product_lighting=["input"],
+    motion=["input"],
+    audio_motion=["input", "wav"],
+    flythrough=["input"],
 )
 OUTPUTS = ["output", "out"]
 
@@ -36,6 +63,11 @@ def options(script):
     MODULES[script].options(p)
     skip = INPUTS[script] + OUTPUTS
     return {x.dest: x for x in p._actions if x.dest not in skip}
+
+
+def reads(position, script):
+    """Name the files that a step needs from outside."""
+    return [name for name in INPUTS[script] if name != "input" or position == 0]
 
 
 def read_recipe(doc):
@@ -50,15 +82,14 @@ def read_recipe(doc):
         raise ValueError("The recipe is damaged")
     for s in steps:
         script = s.get("script") if isinstance(s, dict) else None
-        # Only a turntable takes another step's result.
-        if script not in (["turntable"] if clean else list(MODULES)):
+        if script not in [x for x in MODULES if not clean or "input" in INPUTS[x]]:
             raise ValueError("The recipe names an unknown script")
         settings, inputs = s.get("settings"), s.get("inputs", {})
         if not isinstance(settings, dict) or not isinstance(inputs, dict):
             raise ValueError("The recipe is damaged")
         if not options(script).keys() >= settings.keys():
             raise ValueError(f"The recipe has an unknown setting for {script}")
-        if not set(INPUTS[script]) >= inputs.keys() or (clean and inputs):
+        if not set(reads(len(clean), script)) >= inputs.keys():
             raise ValueError(f"The recipe has an unknown input for {script}")
         files = {}
         for name, info in inputs.items():
@@ -66,7 +97,7 @@ def read_recipe(doc):
             # File names are printed, so accept only what looks like one.
             title = info.get("name")
             ok = isinstance(title, str) and re.fullmatch(r"\w[\w .()+,&@-]{0,99}", title)
-            files[name] = dict(name=title if ok else None, sha256=info.get("sha256"))
+            files[name] = {**info, "name": title if ok else None, "sha256": info.get("sha256")}
         command(script, settings, dict.fromkeys(INPUTS[script] + OUTPUTS, "x"), check=True)
         clean.append(dict(script=script, settings=settings, inputs=files))
     made = re.fullmatch(r"[\d.]{1,20}", str(stored.get("version")))
@@ -76,10 +107,11 @@ def read_recipe(doc):
 def command(script, settings, files, check=False):
     """Return the arguments for a run. No value can turn into another option."""
 
-    def text(x):
+    def text(x, joined=False):
         if isinstance(x, bool) or not isinstance(x, (int, float, str)):
             raise ValueError(f"The recipe has a damaged setting for {script}")
-        if isinstance(x, str) and x.startswith("-"):
+        # Only --flag=value is safe for text that starts like an option.
+        if isinstance(x, str) and x.startswith("-") and not joined:
             raise ValueError(f"The recipe has a damaged setting for {script}")
         # argparse mistakes -1e-05 for an option, so write every digit.
         return f"{Decimal(repr(x)):f}" if isinstance(x, float) else str(x)
@@ -98,9 +130,13 @@ def command(script, settings, files, check=False):
         elif x.dest in files and value is not None and not check:
             rest.append(f"{x.option_strings[-1]}={value}")
         elif x.dest not in files and value is not None:
-            many = isinstance(value, list)
             flag = x.option_strings[-1]
-            rest += [flag, *map(text, value)] if many else [f"{flag}={text(value)}"]
+            if isinstance(value, list):
+                rest += [flag, *map(text, value)]
+            elif isinstance(value, dict) and isinstance(x.default, dict):
+                rest.append(f"{flag}={json.dumps(value)}")
+            else:
+                rest.append(f"{flag}={text(value, joined=True)}")
     args = first + rest
     if check:
         quietly(script, p.parse_args, args)
@@ -124,17 +160,48 @@ def labels(steps):
     return [n if names.count(n) == 1 else str(i) for i, n in enumerate(names, 1)]
 
 
+def parse(name, text, kind, many=False):
+    try:
+        parts = re.split(r"[,\s]+", text) if many else [text]
+        parts = [kind(x) if kind else x for x in parts]
+    except ValueError:
+        raise ValueError(f"{name} cannot be {text!r}") from None
+    return parts if many else parts[0]
+
+
+def change_part(parts, path, text):
+    """Change one setting of one part, named by the end of parts.Handle.height_mm."""
+    part, key = ".".join(path[:-1]), path[-1].replace("-", "_")
+    if part not in parts:
+        raise ValueError(f"There is no part named {part or key}. Choose from {', '.join(parts)}")
+    if key not in assemble.PART:
+        raise ValueError(f"There is no setting named {key}. Choose from {', '.join(assemble.PART)}")
+    known = assemble.PART[key]
+    many = isinstance(known, list)
+    value = parse(key, text, float if many else type(known), many)
+    return {**parts, part: {**parts[part], key: value}}
+
+
 def change(steps, text):
     """Apply one name=value to the matching step. Return its position and name."""
     name, equals, value = text.partition("=")
     if not equals:
         raise ValueError("Use --set name=value")
-    where, _, name = name.strip().replace("-", "_").rpartition(".")
+    first, *rest = [x.strip() for x in name.split(".")]
+    where = first.replace("-", "_")
+    if rest and (where in MODULES or where.isdecimal()):
+        first, *rest = rest
+    else:
+        where = ""
+    name, inner = first.replace("-", "_"), rest
     found = [
         i for i, s in enumerate(steps)
-        if where in ("", s["script"], str(i + 1)) and name in options(s["script"])
+        if where in ("", s["script"], str(i + 1))
+        and name in options(s["script"])
+        and (not inner or isinstance(options(s["script"])[name].default, dict))
     ]
     if not found:
+        name = ".".join([name, *inner])
         known = [f"{n}.{k}" for n, s in zip(labels(steps), steps) for k in s["settings"]]
         hint = "Use --input for files" if any(name in x for x in INPUTS.values()) else ""
         raise ValueError(
@@ -145,19 +212,16 @@ def change(steps, text):
         raise ValueError(f"More than one step has {name}. Use {choices}")
     x = options(steps[found[0]]["script"])[name]
     value = value.strip()
-    if x.nargs == 0:
+    if inner:
+        value = change_part(steps[found[0]]["settings"][name], inner, value)
+    elif x.nargs == 0:
         if value.lower() not in ("true", "false"):
             raise ValueError(f"{name} is true or false")
         value = value.lower() == "true"
     elif value.lower() == "none" and x.option_strings and x.default is None:
         value = None
     else:
-        try:
-            parts = re.split(r"[,\s]+", value) if x.nargs else [value]
-            parts = [x.type(v) if x.type else v for v in parts]
-        except ValueError:
-            raise ValueError(f"{name} cannot be {value!r}") from None
-        value = parts if x.nargs else parts[0]
+        value = parse(name, value, x.type, bool(x.nargs))
     steps[found[0]]["settings"][name] = value
     return found[0], name
 
@@ -177,18 +241,55 @@ def embedded_photo(doc, data, expected):
         return None
 
 
-def supplied(items, script, recorded):
-    """Match --input values to the files that the first step reads."""
+def embedded_model(data, info):
+    """Return the imported GLB that the first step started from, if it is intact."""
+    scene, length = info.get("scene"), info.get("length")
+    if not isinstance(scene, dict) or type(length) is not int or not 0 <= length <= len(data):
+        return None
+    same = recipe.digest(scene, data[:length]) == info["sha256"]
+    return turntable.pack(scene, data[:length]) if same else None
+
+
+def embedded_sound(info):
+    """Return the movement measured from a recording, if it is intact."""
+    raw = audio_motion.pack(info.get("envelopes"))
+    return raw if recipe.note("sound", raw)["sha256"] == info["sha256"] else None
+
+
+def embedded_files(doc, data, steps):
+    """Return the inputs that the GLB still holds, by step and name."""
+    found = {}
+    for i, s in enumerate(steps):
+        for name, info in s["inputs"].items():
+            if name == "source":
+                raw = embedded_photo(doc, data, info["sha256"])
+            elif name == "input":
+                raw = embedded_model(data, info)
+            else:
+                raw = embedded_sound(info)
+            if raw:
+                found[i, name] = raw
+    return found
+
+
+def supplied(items, steps):
+    """Match --input values to the files that the steps read, by step and name."""
+    known = [(i, name) for i, s in enumerate(steps) for name in reads(i, s["script"])]
     files = {}
     for item in items:
         name, equals, path = item.partition("=")
-        name = name.replace("-", "_")
-        if not equals or name not in INPUTS[script]:
-            if len(recorded) != 1:
-                names = " or ".join(INPUTS[script]) or "none, because this recipe reads no files"
-                raise ValueError(f"Use --input name=path. The names here are {names}")
-            name, path = next(iter(recorded)), item
-        files[name] = Path(path).resolve()
+        where, _, name = name.replace("-", "_").rpartition(".")
+        found = [
+            (i, x) for i, x in known if x == name and where in ("", steps[i]["script"], str(i + 1))
+        ]
+        if not equals or not found:
+            # Without a name, it can only be the one file that the recipe mentions.
+            found, path = [(i, x) for i, s in enumerate(steps) for x in s["inputs"]], item
+        if len(found) != 1:
+            names = " or ".join(f"{labels(steps)[i]}.{x}" for i, x in known)
+            names = names or "none, because this recipe reads no files"
+            raise ValueError(f"Use --input name=path. The names here are {names}")
+        files[found[0]] = Path(path).resolve()
     return files
 
 
@@ -197,8 +298,8 @@ def build(steps, files, folder):
     made = None
     for i, s in enumerate(steps):
         out = folder / (f"{i}" if s["script"] == "maps" else f"{i}.glb")
-        paths = dict.fromkeys(INPUTS[s["script"]]) | (dict(input=made) if made else files)
-        paths |= dict.fromkeys(OUTPUTS, out)
+        paths = {name: files.get((i, name)) for name in INPUTS[s["script"]]}
+        paths |= dict.fromkeys(OUTPUTS, out) | (dict(input=made) if made else {})
         module = MODULES[s["script"]]
         quietly(s["script"], module.main, command(s["script"], s["settings"], paths))
         made = out
@@ -209,27 +310,41 @@ def build(steps, files, folder):
     return made
 
 
+def flat(settings):
+    """Spell out the settings of each part, as in parts.Handle.height_mm."""
+    result = {}
+    for name, value in settings.items():
+        if isinstance(value, dict):
+            for part, inner in value.items():
+                result |= {f"{name}.{part}.{key}": x for key, x in inner.items()}
+        else:
+            result[name] = value
+    return result
+
+
 def differences(old, new, files):
     """Return {step.setting: [before, after]} for everything that changed."""
     found = {}
     # A new input can bring its own recipe, which adds steps in front.
-    for label, a, b in zip(labels(old), old, new[-len(old) :]):
-        for name in list(dict.fromkeys([*a["settings"], *b["settings"]])):
-            pair = [a["settings"].get(name), b["settings"].get(name)]
+    for i, (label, a, b) in enumerate(zip(labels(old), old, new[-len(old) :])):
+        before, after = flat(a["settings"]), flat(b["settings"])
+        for name in dict.fromkeys([*before, *after]):
+            pair = [before.get(name), after.get(name)]
             if pair[0] != pair[1]:
                 found[f"{label}.{name}"] = pair
-        for name, path in files.items() if a is old[0] else ():
-            before = a["inputs"].get(name, dict(name=None, sha256=None))
-            after = b.get("inputs", {}).get(name, dict(sha256=""))
-            if before["sha256"] != after["sha256"]:
-                found[f"{label}.{name}"] = [before["name"], path.name]
+        for (step, name), path in files.items():
+            if step == i:
+                was = a["inputs"].get(name, dict(name=None, sha256=None))
+                now = b.get("inputs", {}).get(name, dict(sha256=""))
+                if was["sha256"] != now["sha256"]:
+                    found[f"{label}.{name}"] = [was["name"], path.name]
     return found
 
 
-def listing(source, made_with, changed_later, steps, photo):
+def listing(source, made_with, changed_later, steps, kept):
     """Describe the recipe for whoever is about to change it."""
     shown = []
-    for s in steps:
+    for i, s in enumerate(steps):
         known, settings = options(s["script"]), {}
         for name, value in s["settings"].items():
             settings[name] = dict(value=value)
@@ -240,7 +355,7 @@ def listing(source, made_with, changed_later, steps, photo):
         entry = dict(script=s["script"], settings=settings)
         if s["inputs"]:
             entry["inputs"] = {
-                k: dict(name=v["name"], stored_in_glb=k == "source" and bool(photo))
+                k: dict(name=v["name"], stored_in_glb=(i, k) in kept)
                 for k, v in s["inputs"].items()
             }
         shown.append(entry)
@@ -251,40 +366,40 @@ def remake(source, output=None, changes=(), inputs=(), discard_edits=False):
     doc, data = turntable.read_glb(source)
     made_with, steps = read_recipe(doc)
     changed_later = recipe.edited(doc, data)
-    recorded = steps[0]["inputs"]
-    photo = "source" in recorded and embedded_photo(doc, data, recorded["source"]["sha256"])
+    kept = embedded_files(doc, data, steps)
     if output is None:
-        return listing(source, made_with, changed_later, steps, photo)
+        return listing(source, made_with, changed_later, steps, kept)
     if changed_later and not discard_edits:
         raise ValueError(
             "This GLB was edited after it was made. A rebuild loses those edits. "
             "Add --discard-edits to rebuild it anyway"
         )
-    files = supplied(inputs, steps[0]["script"], recorded)
+    files = supplied(inputs, steps)
     before = [dict(s, settings=dict(s["settings"])) for s in steps]
     targets = [change(steps, text) for text in changes]
     with TemporaryDirectory() as folder:
         folder, used = Path(folder), dict(files)
-        for name, info in recorded.items():
-            if name not in files:
-                if name != "source" or not photo:
-                    known = info["name"] or "file"
+        for i, name in [(i, name) for i, s in enumerate(steps) for name in s["inputs"]]:
+            title = steps[i]["inputs"][name]["name"]
+            if (i, name) not in files:
+                if (i, name) not in kept:
                     raise ValueError(
-                        f"This model was made from {info['name'] or 'a file'}. "
-                        f"Add --input {name}=/path/to/{known}"
+                        f"This model was made from {title or 'a file'}. "
+                        f"Add --input {name}=/path/to/{title or 'file'}"
                     )
-                (folder / "photo").mkdir()
-                used[name] = folder / "photo" / (info["name"] or "source.png")
-                used[name].write_bytes(photo)
+                place = folder / f"{i}-{name}"
+                place.mkdir()
+                used[i, name] = place / (title or "file")
+                used[i, name].write_bytes(kept[i, name])
         made = build(steps, used, folder)
         new_doc, new_data = turntable.read_glb(made)
         after = recipe.read(new_doc)["steps"]
         for i, name in targets:
             if name not in after[i - len(steps)]["settings"]:
                 raise ValueError(f"{name} has no effect on this model")
-        for name in files:
-            # A turntable drops its input's name when that file brings its own recipe.
-            if name != "input" and name not in after[-len(steps)].get("inputs", {}):
+        for i, name in files:
+            # An imported model that brings its own recipe adds steps instead of a name.
+            if name != "input" and name not in after[i - len(steps)].get("inputs", {}):
                 raise ValueError(f"{name} has no effect on this model")
         changed = differences(before, after, files)
         with new_file(output) as f:

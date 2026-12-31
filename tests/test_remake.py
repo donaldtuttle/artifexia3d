@@ -171,8 +171,9 @@ class TestRemake(unittest.TestCase):
         plain = save(plain, doc, data)
         turned = self.make("turntable.py", plain, self.dir / "b.glb", name="b.glb")
         self.assertEqual(read_glb(turned)[0]["asset"]["extras"]["author"], "me")
-        self.assertIn("product.glb", self.remake(turned, code=2))
-        r = self.remake(turned, "--input", plain, "--set", "duration=6")
+        plain.rename(self.dir / "moved.glb")  # The model is stored, so nobody has to find it.
+        self.assertTrue(self.remake(turned)["identical"])
+        r = self.remake(turned, "--input", self.dir / "moved.glb", "--set", "duration=6")
         self.assertEqual(r["changed"], {"turntable.duration": [4, 6]})
 
     def test_edits_are_not_lost_silently(self):
@@ -185,7 +186,9 @@ class TestRemake(unittest.TestCase):
         # A turntable of the edited file starts from that file, not from the old recipe.
         turned = self.make("turntable.py", edited, self.dir / "turned.glb", name="turned.glb")
         self.assertEqual(len(read_glb(turned)[0]["asset"]["extras"][recipe.KEY]["steps"]), 1)
-        self.assertIn("edited.glb", self.remake(turned, code=2))
+        self.assertTrue(self.remake(turned)["identical"])
+        color = read_glb(self.dir / "new.glb")[0]["materials"][0]["pbrMetallicRoughness"]
+        self.assertEqual(color["baseColorFactor"], [1, 0, 0, 1])
 
     def test_recipe_from_a_stranger_cannot_reach_files_or_scripts(self):
         doc, data = read_glb(self.make("studio.py", "torus", self.dir / "model.glb", "--size", 24))
