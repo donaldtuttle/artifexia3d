@@ -80,6 +80,7 @@ python3 -B scripts/remake.py /path/to/project/ocean.glb /path/to/project/ocean-c
 - If `made_with` and `rebuilt_with` differ, rebuild once without changes first. If that is not identical, tell the user that the newer scripts change more than the setting.
 - Inputs marked `stored_in_glb` are not needed again. That covers a textured swatch's photo, an imported model and the movement from audio_motion.py. If the command names a missing file, ask the user for it and add `--input wav=/path/to/project/take.wav`.
 - An edited GLB is refused, because a rebuild loses the edits. Use --discard-edits only if the user agrees.
+- If a script reports that no recipe was stored, tell the user to keep the original model.
 - Keep the original, then inspect the new file.
 
 ## Connect and verify

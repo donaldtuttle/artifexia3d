@@ -98,10 +98,10 @@ def turntable(source, path, duration=4, fps=30, pivot=(0, 0), step=None):
     )
     data.extend(bytes(-len(data) % 4))
     doc["buffers"][0]["byteLength"] = len(data)
-    if steps:
-        recipe.stamp(doc, data, steps)
+    warnings = recipe.stamp(doc, data, steps) if steps else []
     write_glb(path, doc, data)
-    return dict(output=str(path), frames=frames, fps=fps, duration=duration)
+    info = dict(output=str(path), frames=frames, fps=fps, duration=duration)
+    return {**info, "warnings": warnings} if warnings else info
 
 
 def options(p):

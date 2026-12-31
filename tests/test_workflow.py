@@ -42,7 +42,8 @@ class Workflow(unittest.TestCase):
                 module.main([*map(str, [*before, out, *rest])])
             except SystemExit:
                 raise ValueError(errors.getvalue().split("error: ")[-1]) from None
-        self.assertEqual(json.loads(text.getvalue() or "{}").get("output", str(out)), str(out))
+        self.result = json.loads(text.getvalue() or "{}")
+        self.assertEqual(self.result.get("output", str(out)), str(out))
         return out
 
     def case(self):
@@ -179,6 +180,47 @@ class Workflow(unittest.TestCase):
         self.assertEqual(result["changed"], {"assemble.input": ["product.glb", other.name]})
         # A model with its own recipe brings that along.
         self.assertEqual(self.scripts(out), ["product", "assemble"])
+
+    def test_original_of_a_version_1_3_turntable_is_not_a_change(self):
+        # Version 1.3.0 identified an imported model by its whole file and kept no copy.
+        path = self.foreign()
+        doc, data = scene.load(self.run_tool(turntable, path))
+        steps = recipe.read(doc)["steps"]
+        steps[0]["inputs"]["input"] = recipe.note(path)
+        recipe.stamp(doc, data, steps)
+        old = self.fresh()
+        turntable.write_glb(old, doc, data)
+        with self.assertRaisesRegex(ValueError, f"made from {path.name}"):
+            self.rebuild(old)
+        out, result = self.rebuild(old, inputs=[str(path)])
+        self.assertEqual((result["changed"], result["identical"]), ({}, True))
+        self.assertTrue(self.rebuild(out)[1]["identical"])  # The new file needs no original.
+        doc, data = scene.load(path)
+        doc["asset"]["generator"] = "A third app"
+        other = self.fresh()
+        turntable.write_glb(other, doc, data)
+        _, result = self.rebuild(old, inputs=[str(other)])
+        self.assertEqual(result["changed"], {"turntable.input": [path.name, other.name]})
+
+    def test_missing_recipe_is_reported(self):
+        # glTF allows any value in extras, so some files have no place for a recipe.
+        plain = self.foreign()
+        for note in ("made by hand", ["a"], None):
+            doc, data = scene.load(plain)
+            doc["asset"]["extras"] = note
+            path = self.fresh()
+            turntable.write_glb(path, doc, data)
+            for module, args in ((turntable, []), (motion, ["--part", "Lid"])):
+                with self.subTest(note=note, module=module.__name__):
+                    out = self.run_tool(module, path, *args)
+                    self.assertRegex(self.result["warnings"][0], "keep the original")
+                    self.assertEqual(scene.load(out)[0]["asset"]["extras"], note)
+                    self.run_tool(module, plain, *args)
+                    self.assertNotIn("warnings", self.result)
+        spun, out = self.run_tool(turntable, plain), self.fresh()
+        with self.assertRaisesRegex(ValueError, "asset.extras"):
+            remake.remake(spun, out, inputs=[str(path)])
+        self.assertFalse(out.exists())
 
     def test_later_edits_are_not_lost(self):
         doc, data = scene.load(self.fitted())

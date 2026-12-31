@@ -99,10 +99,14 @@ def follow(path, doc, data, step):
 
 
 def stamp(doc, data, steps):
-    """Store the recipe in a finished document. Keep any other notes."""
+    """Store the recipe in a finished document, next to any other notes. Return any warnings."""
     asset = doc.get("asset")
     if not isinstance(asset, dict) or not isinstance(asset.get("extras", {}), dict):
-        return
+        return [
+            "No recipe was stored, because asset.extras in this GLB is not a JSON object. "
+            "remake.py cannot rebuild the result, so keep the original file"
+        ]
     asset.setdefault("extras", {})[KEY] = dict(
         version=version(), sha256=digest(doc, data), steps=steps
     )
+    return []

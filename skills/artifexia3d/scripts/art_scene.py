@@ -37,9 +37,9 @@ def load(path):
 def save(doc, data, path, steps=None):
     data.extend(bytes(-len(data) % 4))
     doc.setdefault("buffers", [{}])[0]["byteLength"] = len(data)
-    if steps:
-        recipe.stamp(doc, data, steps)
+    warnings = recipe.stamp(doc, data, steps) if steps else []
     write_glb(path, doc, data)
+    return warnings
 
 
 class Reader:
@@ -278,7 +278,7 @@ def run(script, options, apply, uses, argv=None, listen=None):
         else:
             (doc, data), steps = empty_scene(), [step]
         apply(doc, data, settings)
-        save(doc, data, a.output, steps)
+        warnings = save(doc, data, a.output, steps)
     except (
         ValueError,
         TypeError,
@@ -292,4 +292,5 @@ def run(script, options, apply, uses, argv=None, listen=None):
         p.error(str(exc))
     except MemoryError:
         p.error("Not enough memory for this input")
-    print(json.dumps(dict(output=str(a.output), steps=[s["script"] for s in steps])))
+    info = dict(output=str(a.output), steps=[s["script"] for s in steps])
+    print(json.dumps({**info, "warnings": warnings} if warnings else info))

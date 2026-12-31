@@ -336,7 +336,8 @@ def differences(old, new, files):
             if step == i:
                 was = a["inputs"].get(name, dict(name=None, sha256=None))
                 now = b.get("inputs", {}).get(name, dict(sha256=""))
-                if was["sha256"] != now["sha256"]:
+                # Version 1.3.0 identified an imported model by its whole file.
+                if was["sha256"] not in (now["sha256"], recipe.note(path)["sha256"]):
                     found[f"{label}.{name}"] = [was["name"], path.name]
     return found
 
@@ -393,6 +394,11 @@ def remake(source, output=None, changes=(), inputs=(), discard_edits=False):
                 used[i, name].write_bytes(kept[i, name])
         made = build(steps, used, folder)
         new_doc, new_data = turntable.read_glb(made)
+        if not recipe.read(new_doc):
+            raise ValueError(
+                "The recipe cannot be stored, because asset.extras in the new input is not a "
+                "JSON object"
+            )
         after = recipe.read(new_doc)["steps"]
         for i, name in targets:
             if name not in after[i - len(steps)]["settings"]:
