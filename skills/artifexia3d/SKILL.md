@@ -4,7 +4,7 @@ license: MIT
 compatibility: Python 3.10+ with Pillow, NumPy and SciPy for the local scripts.
 metadata:
   version: "1.0.9"
-description: Use ArtIfexia3D for procedural 3D modeling, procedural textures, PBR materials and GLB exports. Generate weave, marble and noise patterns or turn material photos into PBR texture maps and OpenPBR layers. Export displaced swatches as textured GLB or UV-mapped OBJ files. Model fractal terrain, cymatic plates, QOFT-inspired geometry and audio-reactive tori. Use for seamless swatches, glTF ORM packing, KeyShot shader setup, U3M inspection, HDRI studio lighting, scenic 360 panoramas, matched perspective backplates, camera framing and environment seam checks.
+description: Use ArtIfexia3D for procedural 3D modeling, procedural textures, PBR materials and GLB exports. Generate weave, marble and noise patterns or turn material photos into PBR texture maps and OpenPBR layers. Export displaced swatches as textured GLB or UV-mapped OBJ files. Animate GLB turntables and looping oceans. Model fractal terrain, cymatic plates, QOFT-inspired geometry and audio-reactive tori. Use for seamless swatches, glTF ORM packing, KeyShot shader setup, U3M inspection, HDRI studio lighting, scenic 360 panoramas, matched perspective backplates, camera framing and environment seam checks.
 ---
 
 # ArtIfexia3D
@@ -26,6 +26,7 @@ Use only the requested branches.
 - For HDRI & Backplate requests, scenic environments from text or reference photos, panorama quality checks, camera changes and matching product backgrounds, read [Environments and backplates](references/backplates.md) first. Use the same panorama for every matched view. Keep the texture approval workflow below specific to material swatches.
 - For PBR materials, swatch preparation, U3M and engine-specific handoff, read [Materials](references/materials.md). For a supplied texture, continue below.
 - For procedural textures, shapes, WAV-driven meshes, and procedural studio lights, read [Procedural studio](references/studio.md). A mesh or light can stand alone. Skip the photo workflow for these requests. Generate fractal terrain, cymatic plates, tori, weave, marble, noise and studio lights with scripts/studio.py, and adjust its options to fit the request. Write a separate generator only when the user asks for something the script cannot produce, and say so.
+- For a turntable GLB, use scripts/turntable.py. For other glTF animation, read [GLB animation](references/animation.md). For a looping ocean, use scripts/ocean.py as described in [Procedural studio](references/studio.md). studio.py and material.py export still meshes.
 - For a 3D material sample, generate maps and select --glb pbr, --glb vertex or --obj per the materials guide. Use the requested physical dimensions and disclose defaults. Treat a swatch as a surface sample, never a reconstruction of hidden geometry.
 
 ## Start with the surface
