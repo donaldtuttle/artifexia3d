@@ -129,11 +129,54 @@ class TestInspect(unittest.TestCase):
         # glTF reverses the winding of a mirrored node, so this one is sound.
         self.assertEqual(self.inspect(box(scale=[-1, 1, 1]))["warnings"], [])
 
-    def test_cavity_is_not_inside_out(self):
-        # The inner wall of a hollow solid faces its empty middle.
-        hollow = dict(box(), pos=np.vstack([CUBE, CUBE * 0.8]), faces=np.vstack([FACES, FACES[:, ::-1] + 8]))
-        r = self.inspect(hollow)
-        self.assertEqual((r["warnings"], r["separate_pieces"], r["parts"][0]["shells"]), ([], [], 2))
+    def test_cavity_needs_a_solid_around_it(self):
+        def cube(size, at=(0, 0, 0), back=True):
+            return CUBE * size + at, FACES[:, ::-1] if back else FACES
+
+        # A tetrahedron fills one corner of its bounding box, up to x + y + z = 1.
+        corner = np.vstack([np.zeros(3), np.eye(3)]), np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+        around, along = np.meshgrid(np.arange(24), np.arange(12), indexing="ij")
+        u, v = around.ravel() * np.pi / 12, along.ravel() * np.pi / 6
+        ring = np.column_stack([(1 + 0.3 * np.cos(v)) * np.cos(u), 0.3 * np.sin(v), (1 + 0.3 * np.cos(v)) * -np.sin(u)])
+        a, b = around.ravel() * 12, (around.ravel() + 1) % 24 * 12
+        v, w = along.ravel(), (along.ravel() + 1) % 12
+        ring = ring, np.vstack([np.stack([a + v, b + v, b + w], 1), np.stack([a + v, b + w, a + w], 1)])
+        # A block with a V-shaped groove. The box below it touches the groove only between its corners.
+        side = np.array([[0, 0], [3, 0], [3, 2], [1.8, 2], [1.5, 1], [1.2, 2], [0, 2]])
+        cap = np.array([[4, 0, 1], [4, 1, 2], [4, 2, 3], [4, 5, 6], [4, 6, 0]])
+        i, j = np.arange(7), (np.arange(7) + 1) % 7
+        walls = [np.stack([i, j, j + 7], 1), np.stack([i, j + 7, i + 7], 1)]
+        groove = np.vstack([np.insert(side, 2, z, axis=1) for z in (0, 2)]), np.vstack([cap[:, ::-1], cap + 7, *walls])
+        block, hollow = cube(1, back=False), cube(0.8)
+        # The ring comes closest to an upright cube edge between two of its own vertices.
+        clearance = (0.7 - 0.05 * 2**0.5) * np.cos(np.pi / 24)
+        cases = dict(
+            # Name: the shells, how many are inside out, and the gaps to separate pieces.
+            hollow_block=([block, hollow], 0, []),
+            cavity_in_tetrahedron=([corner, cube(0.1, (0.2,) * 3)], 0, []),
+            beyond_tetrahedron=([corner, cube(0.1, (0.8,) * 3)], 1, [1.25 / 3**0.5]),
+            through_the_slope=([corner, cube(0.2, (0.3,) * 3)], 1, []),
+            across_a_groove=([groove, cube([1.5, 0.8, 1], (1.5, 0.8, 1))], 1, []),
+            below_a_groove=([groove, cube([1.5, 0.5, 1], (1.5, 0.5, 1))], 0, []),
+            in_the_hole_of_a_ring=([ring, cube(0.1)], 1, [clearance]),
+            loose_in_the_hollow=([block, hollow, cube(0.2)], 1, [0.3]),
+            hollow_core_in_the_hollow=([block, hollow, cube(0.5, back=False), cube(0.3)], 0, [0.15]),
+        )
+        for name, (shells, wrong, gaps) in cases.items():
+            for order in (1, -1):
+                with self.subTest(name, order=order):
+                    parts = shells[::order]
+                    first = np.cumsum([0] + [len(pos) for pos, _ in parts])
+                    r = self.inspect(dict(
+                        box(), pos=np.vstack([pos for pos, _ in parts]),
+                        faces=np.vstack([faces + n for (_, faces), n in zip(parts, first)]),
+                    ))
+                    self.assertEqual(r["parts"][0]["shells"], len(shells))
+                    self.assertEqual(r["parts"][0].get("inside_out_shells", 0), wrong)
+                    self.assertEqual("inside out" in " ".join(r["warnings"]), bool(wrong))
+                    self.assertEqual("not touching" in " ".join(r["warnings"]), bool(gaps))
+                    found = [piece["gap_m"] for piece in r["separate_pieces"]]
+                    np.testing.assert_allclose(found, gaps, rtol=0.005)
 
     def test_normals_against_faces(self):
         normals = CUBE / np.linalg.norm(CUBE, axis=1, keepdims=True)

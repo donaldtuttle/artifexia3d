@@ -242,6 +242,27 @@ def encode(rgb):
 # Checks
 
 
+def wraps(points, corners):
+    """Count how often a surface wraps around each point: 1 inside a solid, 0 outside.
+
+    Add up the solid angle of each triangle as seen from the point (Van Oosterom and Strackee).
+    """
+    a, b, c = corners.transpose(1, 0, 2)
+    normal = np.cross(b - a, c - a)
+    offset = (a * normal).sum(1)
+    ab, bc, ca = (((p - q) ** 2).sum(1) for p, q in ((a, b), (b, c), (c, a)))
+    turns = np.empty(len(points))
+    for some in np.array_split(np.arange(len(points)), len(points) * len(a) // 1_000_000 + 1):
+        p = points[some]
+        aa, bb, cc = (
+            ((q * q).sum(1) - 2 * p @ q.T + (p * p).sum(1)[:, None]).clip(0) for q in (a, b, c)
+        )
+        x, y, z = np.sqrt(aa), np.sqrt(bb), np.sqrt(cc)
+        below = x * y * z + ((aa + bb - ab) * z + (bb + cc - bc) * x + (cc + aa - ca) * y) / 2
+        turns[some] = np.arctan2(offset - p @ normal.T, below).sum(1) / (2 * np.pi)
+    return turns
+
+
 def check_part(pos, faces, normal):
     """Count the faults in one part. Vertices at the same place count as one."""
     used, faces = np.unique(faces, return_inverse=True)
@@ -279,7 +300,7 @@ def check_part(pos, faces, normal):
     labels = link(low, high, count)
     names, shell[solid] = np.unique(labels[faces[:, 0]], return_inverse=True)
 
-    # A closed shell with negative volume is inside out, unless it is a cavity.
+    # A closed shell with negative volume is inside out, unless it is a cavity in a solid.
     here, total = shell[solid], len(names)
     volume = np.bincount(here, ((a[solid] - pos[0]) * cross).sum(1) / 6, total)
     bad = np.isin(edges, edges[(uses != 2) | flipped])[which.ravel()]
@@ -288,12 +309,27 @@ def check_part(pos, faces, normal):
     corners = pos[raw]
     np.minimum.at(lo, here, corners.min(1))
     np.maximum.at(hi, here, corners.max(1))
-    outer = np.flatnonzero(volume > 0)
     found["inside_out_shells"] = 0
-    for i in np.flatnonzero((volume < 0) & ~bad):
-        around = outer[((lo[outer] <= lo[i]) & (hi[outer] >= hi[i])).all(1)]
-        if len(around):
-            shell[shell == i] = around[0]  # The cavity belongs to the solid around it.
+    suspects = np.flatnonzero((volume < 0) & ~bad)
+    corners -= pos[0]
+    for i in suspects:
+        mine = corners[here == i]
+        around = np.flatnonzero(((lo <= lo[i]) & (hi >= hi[i])).all(1) & (np.arange(total) != i))
+        # Probe an even pattern on its triangles, just inside the space it encloses.
+        budget = np.clip(5e7 / (np.isin(here, around).sum() + 1) / len(suspects), 8, 2000)
+        steps = int(np.clip((2 * budget / len(mine)) ** 0.5 - 1.5, 1, 20))
+        u, v = np.mgrid[: steps + 1, : steps + 1].reshape(2, -1)
+        weights = np.stack([u, v, steps - u - v], 1)[u + v <= steps] / steps
+        inward = cross[here == i] / area[here == i, None] / 2
+        probes = (0.999 * weights + 0.001 / 3) @ mine + 1e-6 * size * inward[:, None]
+        probes = probes.reshape(-1, 3)
+        count = int(min(budget, len(probes)))
+        probes = probes[np.linspace(0, len(probes) - 1, count).astype(int)]
+        turns = np.array([wraps(probes, corners[here == j]) for j in around]).reshape(-1, count)
+        if turns.sum(0).min() > 0.5:
+            # The cavity belongs to the smallest shell that encloses it.
+            home = np.lexsort((abs(volume[around]), -turns.min(1).round()))[0]
+            shell[shell == i] = around[home]
         else:
             found["inside_out_shells"] += 1
     against = (cross * normal[raw].sum(1)).sum(1) < 0
