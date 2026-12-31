@@ -26,8 +26,23 @@ def read_glb(path):
     return doc, bytearray(raw[at + 8 : at + 8 + struct.unpack_from("<I", raw, at)[0]])
 
 
+def pack(doc, data):
+    """Return the bytes of a GLB."""
+    text = json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()
+    text += b" " * (-len(text) % 4)
+    head = struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(data))
+    head += struct.pack("<I4s", len(text), b"JSON") + text
+    return head + struct.pack("<I4s", len(data), b"BIN\0") + bytes(data)
+
+
+def write_glb(path, doc, data):
+    with new_file(path) as f:
+        f.write(pack(doc, data))
+
+
 def turntable(source, path, duration=4, fps=30, pivot=(0, 0), step=None):
     doc, data = read_glb(source)
+    steps = recipe.follow(source, doc, data, step) if step else None
     if not doc.get("scenes") or not doc.get("nodes"):
         raise ValueError("The GLB has no scene")
     active = doc.setdefault("scene", 0)
@@ -41,14 +56,6 @@ def turntable(source, path, duration=4, fps=30, pivot=(0, 0), step=None):
         for i, other in enumerate(doc["scenes"])
     ):
         raise ValueError("Scenes share root nodes. Export a single scene first")
-    if step:
-        # Continue the model's own recipe if it still describes the file.
-        known = recipe.read(doc) and not recipe.edited(doc, data)
-        earlier = recipe.read(doc).get("steps") if known else None
-        if isinstance(earlier, list):
-            steps = [*earlier, step]
-        else:
-            steps = [{**step, "inputs": {"input": recipe.note(source)}}]
     frames = round(duration * fps)
 
     def add(values, kind, **bounds):
@@ -91,15 +98,10 @@ def turntable(source, path, duration=4, fps=30, pivot=(0, 0), step=None):
     )
     data.extend(bytes(-len(data) % 4))
     doc["buffers"][0]["byteLength"] = len(data)
-    if step:
-        recipe.stamp(doc, data, steps)
-    text = json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()
-    text += b" " * (-len(text) % 4)
-    with new_file(path) as f:
-        f.write(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(data)))
-        f.write(struct.pack("<I4s", len(text), b"JSON") + text)
-        f.write(struct.pack("<I4s", len(data), b"BIN\0") + data)
-    return dict(output=str(path), frames=frames, fps=fps, duration=duration)
+    warnings = recipe.stamp(doc, data, steps) if steps else []
+    write_glb(path, doc, data)
+    info = dict(output=str(path), frames=frames, fps=fps, duration=duration)
+    return {**info, "warnings": warnings} if warnings else info
 
 
 def options(p):

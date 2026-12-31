@@ -1,5 +1,6 @@
 """Keep the settings that made a GLB inside the file, so remake.py can build it again."""
 
+import copy
 import hashlib
 import json
 import math
@@ -60,7 +61,8 @@ def read(doc):
 
 def digest(doc, data):
     """Identify everything in a GLB except its recipe."""
-    asset = dict(doc["asset"])
+    asset = doc.get("asset")
+    asset = dict(asset) if isinstance(asset, dict) else {}
     if isinstance(asset.get("extras"), dict):
         extras = {k: v for k, v in asset.pop("extras").items() if k != KEY}
         if extras:
@@ -74,11 +76,37 @@ def edited(doc, data):
     return read(doc).get("sha256") != digest(doc, data)
 
 
+def model(path, doc, data):
+    """Describe a GLB that has no recipe, and keep enough of it to restore it.
+
+    Scripts only append to the binary data, so its length is enough. The rest is the JSON.
+    """
+    scene = copy.deepcopy(doc)
+    if read(scene):
+        del scene["asset"]["extras"][KEY]  # It no longer describes this file.
+        if not scene["asset"]["extras"]:
+            del scene["asset"]["extras"]
+    return dict(name=Path(path).name, sha256=digest(doc, data), scene=scene, length=len(data))
+
+
+def follow(path, doc, data, step):
+    """Return the steps that lead to the next file. Call this before changing the document."""
+    earlier = read(doc).get("steps") if read(doc) and not edited(doc, data) else None
+    if isinstance(earlier, list):
+        return [*earlier, step]
+    inputs = {"input": model(path, doc, data), **step.get("inputs", {})}
+    return [{**step, "inputs": inputs}]
+
+
 def stamp(doc, data, steps):
-    """Store the recipe in a finished document. Keep any other notes."""
+    """Store the recipe in a finished document, next to any other notes. Return any warnings."""
     asset = doc.get("asset")
     if not isinstance(asset, dict) or not isinstance(asset.get("extras", {}), dict):
-        return
+        return [
+            "No recipe was stored, because asset.extras in this GLB is not a JSON object. "
+            "remake.py cannot rebuild the result, so keep the original file"
+        ]
     asset.setdefault("extras", {})[KEY] = dict(
         version=version(), sha256=digest(doc, data), steps=steps
     )
+    return []

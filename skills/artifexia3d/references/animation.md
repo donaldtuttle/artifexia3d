@@ -38,11 +38,13 @@ python3 -B scripts/turntable.py /path/to/project/product.glb /path/to/project/tu
 
 If the active scene shares a root node with another scene, export the desired scene separately first. Use 15, 30 or 60 fps to match the video. The axis passes through the origin. For a product that sits elsewhere, give its center with `--pivot X Z`.
 
+Cameras inside the scene turn with it, which can hide the motion. For one moving part and a still camera, use [named parts](product-workflows.md#animate-named-parts).
+
 For a camera orbit, animate the viewer's camera instead. Export Viewer has both a turntable and an orbit. In a turntable the highlights travel across the product. In an orbit the lighting stays fixed to it.
 
 ## Record a physics drop
 
-The [desktop Export Viewer](https://donaldtuttle.github.io/Export-Viewer-Web/gltf_viewer.html?mobile=0) can record models as they fall, tumble or land, then save the motion as frames, video or an animated GLB. Use that instead of writing keys by hand.
+[Export Viewer](https://donaldtuttle.github.io/Export-Viewer-Web/) can record models as they fall, tumble or land, then save the motion as frames, video or an animated GLB. On a phone, open **Motion**. An animated GLB is held in place at first. Release **Hold position** to let it fall. Use that instead of writing keys by hand.
 
 ## Check the result
 
