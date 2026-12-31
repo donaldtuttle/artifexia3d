@@ -40,6 +40,8 @@ An artist can increase roughness to soften the highlights and project a narrower
 | A U3M textile file | An inventory of both sides, with local images, missing files and external or unsafe paths identified. |
 | A pattern and a seed | Repeatable weave, marble or noise textures applied to a UV-mapped swatch at a specified width. |
 | A shape and its parameters | QOFT-inspired fractal relief, cymatic plates and closed tori. |
+| A self-contained GLB | An animated turntable with a configurable pivot. Existing clips, materials and textures are preserved. |
+| A wave direction, loop duration and seed | An animated ocean GLB with morph targets and an optional floating ring. |
 | A WAV recording | A 3D ring whose tube thickens at louder passages. The mesh contains no audio. |
 | A studio lighting brief | A linear Radiance HDR environment with a warm key, cool fill and rim light, plus a PNG preview. |
 | A 360° panorama | A perspective backplate, camera settings and a review sheet for the horizon, seam and poles. |
@@ -129,6 +131,16 @@ On Windows, use `python` if the environment does not provide `python3`. Start a 
 
 ## Try it
 
+**Make a product turntable**
+
+> Add one four-second turn at 30 fps to this GLB. Turn it around its vertical axis through the origin. Keep the materials and existing animation clips intact.
+
+**Loop an ocean**
+
+> Generate a three-second looping ocean at 15 fps with a floating ring. Verify that both the waves and the ring return to their starting poses.
+
+See the [animation guide](skills/artifexia3d/references/animation.md) for pivots, track types and loop checks. Drop the GLB into [Export Viewer](https://donaldtuttle.github.io/Export-Viewer-Web/) to play it. Its [desktop animation tools](https://github.com/donaldtuttle/Export-Viewer-Web/blob/main/docs/guide.md#create-and-export-an-animation) can also record a physics drop, orbit the camera or export an MP4.
+
 **Compare terrain detail in two GLB exports**
 
 > Generate fractal terrain with seed 7. Export a 97 × 97 vertex grid for the preview and a 193 × 193 grid for the close-up. Keep the width and phase fixed. Report the triangle count and file size of each GLB.
@@ -205,7 +217,12 @@ python3 -B -m unittest discover -s tests -v
 The [test suite](tests) checks GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.0.9 and upgrade notes</summary>
+<summary>Version 1.1.0 and upgrade notes</summary>
+
+**1.1.0**
+
+- Added `ocean.py` for looping waves with a floating ring and `turntable.py` for a full spin around a chosen pivot.
+- Added a guide to glTF animation and loop checks. The turntable tool asks for a separate scene when several scenes share the same root nodes.
 
 **1.0.9**
 
