@@ -3,8 +3,8 @@ name: artifexia3d
 license: MIT
 compatibility: Python 3.10+ with Pillow, NumPy and SciPy for the local scripts.
 metadata:
-  version: "1.1.0"
-description: Use ArtIfexia3D for procedural 3D modeling, procedural textures, PBR materials and GLB exports. Generate weave, marble and noise patterns or turn material photos into PBR texture maps and OpenPBR layers. Export displaced swatches as textured GLB or UV-mapped OBJ files. Animate GLB turntables and looping oceans. Model fractal terrain, cymatic plates, QOFT-inspired geometry and audio-reactive tori. Use for seamless swatches, glTF ORM packing, KeyShot shader setup, U3M inspection, HDRI studio lighting, scenic 360 panoramas, matched perspective backplates, camera framing and environment seam checks.
+  version: "1.2.0"
+description: Use ArtIfexia3D for procedural 3D modeling, procedural textures, PBR materials and GLB exports. Generate weave, marble and noise patterns or turn material photos into PBR texture maps and OpenPBR layers. Export displaced swatches as textured GLB or UV-mapped OBJ files. Animate GLB turntables and looping oceans. Inspect any GLB for holes, flipped faces, floating parts and scale. Model fractal terrain, cymatic plates, QOFT-inspired geometry and audio-reactive tori. Use for seamless swatches, glTF ORM packing, KeyShot shader setup, U3M inspection, HDRI studio lighting, scenic 360 panoramas, matched perspective backplates, camera framing and environment seam checks.
 ---
 
 # ArtIfexia3D
@@ -27,6 +27,7 @@ Use only the requested branches.
 - For PBR materials, swatch preparation, U3M and engine-specific handoff, read [Materials](references/materials.md). For a supplied texture, continue below.
 - For procedural textures, shapes, WAV-driven meshes, and procedural studio lights, read [Procedural studio](references/studio.md). A mesh or light can stand alone. Skip the photo workflow for these requests. Generate fractal terrain, cymatic plates, tori, weave, marble, noise and studio lights with scripts/studio.py, and adjust its options to fit the request. Write a separate generator only when the user asks for something the script cannot produce, and say so.
 - For a turntable GLB, use scripts/turntable.py. For other glTF animation, read [GLB animation](references/animation.md). For a looping ocean, use scripts/ocean.py as described in [Procedural studio](references/studio.md). studio.py and material.py export still meshes.
+- To check or describe an existing GLB, go to [Inspect the model](#inspect-the-model).
 - For a 3D material sample, generate maps and select --glb pbr, --glb vertex or --obj per the materials guide. Use the requested physical dimensions and disclose defaults. Treat a swatch as a surface sample, never a reconstruction of hidden geometry.
 
 ## Start with the surface
@@ -47,6 +48,20 @@ python3 -B scripts/maps.py /path/to/project/swatch.png /path/to/project/output -
 - Prefer --detail fine for weave and pores (Scharr), balanced for wood (Sobel 3), chunky for broad forms (Sobel 7). Auto uses Laplacian response. User choice wins. Reduce --strength for noisy relief. Inspect normal direction under grazing light when possible.
 - Use --material metal for bare metal only. Treat fabric, leather and painted surfaces as dielectric. For mixed surfaces use --metal-mask with a verified grayscale mask to repack ORM. Use --roughness 0.18 as a starting point for patent leather or 0.75 for cloth. Use --workflow openpbr for additional candidate masks. Keep unused lobes off.
 - For a single requested pass, deliver only that pass. For revisions reload the original and change only requested parameters. For seamless requests inspect a 2 by 2 repeat and resolve edge discontinuities before claiming seamless output.
+
+## Inspect the model
+
+Run this on every GLB you create, before you report it as finished.
+
+```sh
+python3 -B scripts/inspect_glb.py /path/to/project/product.glb /path/to/project/product-views.png
+```
+
+- Open the PNG and compare it with the request. It shows the front, side, top and a 3/4 view at one scale, with sizes. Pink marks the backs of single-sided faces. Viewers hide those, so they look like holes.
+- Read the printed JSON. Fix each entry in `warnings`, or say why it is intended. Weigh each entry in `notes`. Open edges are normal for a sheet and a fault in a solid.
+- After a fix, export to a new file and inspect that one.
+- Gaps under about 1% of the model's diagonal can count as touching. Measure tight clearances another way.
+- The views show base color under a plain light. Judge materials, glass and lighting in a renderer. Animated models are drawn at rest. Files with Draco or meshopt compression need an uncompressed export first.
 
 ## Connect and verify
 
