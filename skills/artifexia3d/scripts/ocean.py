@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+import recipe
 from files import new_file
 
 TAU = 2 * np.pi
@@ -124,12 +125,14 @@ class Glb:
     def vertices(self, values, bounds=False):
         return self.add(values, "VEC3", 34962, bounds)
 
-    def write(self, path, doc):
+    def write(self, path, doc, step=None):
         doc.update(
             accessors=self.accessors,
             bufferViews=self.views,
             buffers=[{"byteLength": len(self.data)}],
         )
+        if step:
+            recipe.stamp(doc, self.data, [step])
         raw = json.dumps(doc, allow_nan=False, separators=(",", ":")).encode()
         raw += b" " * (-len(raw) % 4)
         size = 28 + len(raw) + len(self.data)
@@ -140,9 +143,9 @@ class Glb:
 
 def build(
     path, duration=3.0, fps=15, size=192, patch=20.0, height=1.0, chop=0.85,
-    direction=25.0, seed=12, ring=True,
+    direction=25.0, seed=12, ring=True, step=None,
 ):
-    """Write the loop and return a short summary."""
+    """Write the loop and return a short summary. A GLB keeps `step` for remake.py."""
     frames = round(duration * fps)
     # Four vertices per wavelength is the least that still reads as a wave.
     bands = wave_bands(duration, seed, direction, height, 4 * patch / (size - 1))
@@ -257,6 +260,7 @@ def build(
             materials=materials,
             animations=[clip],
         ),
+        step,
     )
     return dict(
         output=str(path),
@@ -269,8 +273,7 @@ def build(
     )
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+def options(p):
     p.add_argument("output", type=Path, help="New .glb file")
     p.add_argument("--duration", type=float, default=3, help="Loop length, 2..30 seconds")
     p.add_argument("--fps", type=int, default=15, help="Keyframes per second, 10..60")
@@ -281,7 +284,12 @@ def main():
     p.add_argument("--direction", type=float, default=25, help="Swell heading in degrees")
     p.add_argument("--seed", type=int, default=12)
     p.add_argument("--no-ring", action="store_true", help="Leave out the floating ring")
-    a = p.parse_args()
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    options(p)
+    a = p.parse_args(argv)
     if a.output.suffix.lower() != ".glb" or a.output.exists() or a.output.is_symlink():
         p.error("Choose a fresh .glb path")
     if not (2 <= a.duration <= 30 and 10 <= a.fps <= 60 and 16 <= a.size <= 512):
@@ -292,10 +300,11 @@ def main():
         p.error("Use a patch of 1..1000 m, height above 0 up to 10 and chop 0..1")
     if not np.isfinite(a.direction) or a.seed < 0:
         p.error("Use a finite direction and a nonnegative seed")
+    names = "duration fps size patch height chop direction seed no_ring".split()
     try:
         info = build(
             a.output, a.duration, a.fps, a.size, a.patch, a.height, a.chop,
-            a.direction, a.seed, not a.no_ring,
+            a.direction, a.seed, not a.no_ring, recipe.step("ocean", p, a, names),
         )
     except (OSError, ValueError) as exc:
         p.error(str(exc))

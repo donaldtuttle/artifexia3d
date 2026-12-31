@@ -42,6 +42,7 @@ An artist can increase roughness to soften the highlights and project a narrower
 | A shape and its parameters | QOFT-inspired fractal relief, cymatic plates and closed tori. |
 | A self-contained GLB | An animated turntable with a configurable pivot. Existing clips, materials and textures are preserved. |
 | Any self-contained GLB | Front, side, top and 3/4 views in one image, plus a report on size, holes, flipped faces, floating parts and missing UVs. |
+| A GLB made by these scripts and one change | The same model with only that setting changed. No need to repeat the original prompt. |
 | A wave direction, loop duration and seed | An animated ocean GLB with morph targets and an optional floating ring. |
 | A WAV recording | A 3D ring whose tube thickens at louder passages. The mesh contains no audio. |
 | A studio lighting brief | A linear Radiance HDR environment with a warm key, cool fill and rim light, plus a PNG preview. |
@@ -140,6 +141,10 @@ On Windows, use `python` if the environment does not provide `python3`. Start a 
 
 > Inspect this GLB. Show me the four views, then list anything I should fix before rendering or 3D printing.
 
+**Change a finished model**
+
+> Make the waves in this ocean GLB half as high. Keep everything else the same.
+
 **Loop an ocean**
 
 > Generate a three-second looping ocean at 15 fps with a floating ring. Verify that both the waves and the ring return to their starting poses.
@@ -219,10 +224,16 @@ Run the tests from the repository root.
 python3 -B -m unittest discover -s tests -v
 ```
 
-The [test suite](tests) checks model faults, GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
+The [test suite](tests) checks model faults, exact rebuilds, GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.2.0 and upgrade notes</summary>
+<summary>Version 1.3.0 and upgrade notes</summary>
+
+**1.3.0**
+
+- Added `remake.py`. It rebuilds a GLB from the settings stored inside it, so any assistant can change one thing and keep the rest.
+- GLB files from `studio.py`, `ocean.py`, `maps.py` and `turntable.py` now store their settings and the names of their input files, never folders. Rename a file first if its name is private. Geometry, materials and animation are the same as before.
+- Files made with earlier versions have no stored settings.
 
 **1.2.0**
 
