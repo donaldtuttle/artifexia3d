@@ -28,7 +28,7 @@ Make the last key equal the first and give every motion a whole number of cycles
 
 Waves need two targets each, whatever the frame count, because cos(a - wt) = cos(a) cos(wt) + sin(a) sin(wt). See `scripts/ocean.py` for a complete example with morph targets and a moving part.
 
-## Add a turntable to any still GLB
+## Add a turntable to a self-contained GLB
 
 This turns the whole scene once around a vertical axis and closes the loop. Geometry, materials and existing clips stay as they are.
 
@@ -36,13 +36,13 @@ This turns the whole scene once around a vertical axis and closes the loop. Geom
 python3 -B scripts/turntable.py /path/to/project/product.glb /path/to/project/turntable.glb --duration 4 --fps 30
 ```
 
-Use 15, 30 or 60 fps to match the video. The axis passes through the origin. For a product that sits elsewhere, give its center with `--pivot X Z`.
+If the active scene shares a root node with another scene, export the desired scene separately first. Use 15, 30 or 60 fps to match the video. The axis passes through the origin. For a product that sits elsewhere, give its center with `--pivot X Z`.
 
 For a camera orbit, animate the viewer's camera instead. Export Viewer has both a turntable and an orbit. In a turntable the highlights travel across the product. In an orbit the lighting stays fixed to it.
 
 ## Record a physics drop
 
-The Export Viewer web app can record models as they fall, tumble or land, then save the motion as frames, video or an animated GLB. Use that instead of writing keys by hand.
+The [desktop Export Viewer](https://donaldtuttle.github.io/Export-Viewer-Web/gltf_viewer.html?mobile=0) can record models as they fall, tumble or land, then save the motion as frames, video or an animated GLB. Use that instead of writing keys by hand.
 
 ## Check the result
 

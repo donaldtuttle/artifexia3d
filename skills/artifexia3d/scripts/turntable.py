@@ -29,6 +29,17 @@ def turntable(source, path, duration=4, fps=30, pivot=(0, 0)):
     doc, data = read_glb(source)
     if not doc.get("scenes") or not doc.get("nodes"):
         raise ValueError("The GLB has no scene")
+    active = doc.setdefault("scene", 0)
+    scene = doc["scenes"][active]
+    roots = set(scene.get("nodes", []))
+    if not roots:
+        raise ValueError("The active scene has no root nodes")
+    # Each scene must start at a root. Reparenting a shared root would break other scenes.
+    if any(
+        i != active and not roots.isdisjoint(other.get("nodes", []))
+        for i, other in enumerate(doc["scenes"])
+    ):
+        raise ValueError("Scenes share root nodes. Export a single scene first")
     frames = round(duration * fps)
 
     def add(values, kind, **bounds):
@@ -55,8 +66,7 @@ def turntable(source, path, duration=4, fps=30, pivot=(0, 0)):
     turn = add(turn, "VEC4")
 
     # Parent everything to new nodes, so existing parts and clips stay untouched.
-    doc.setdefault("scene", 0)
-    scene, (x, z) = doc["scenes"][doc["scene"]], pivot
+    x, z = pivot
     spin = len(doc["nodes"])
     doc["nodes"] += [
         dict(name="Turntable", translation=[x, 0, z], children=[spin + 1]),

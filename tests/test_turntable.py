@@ -68,6 +68,47 @@ class TestTurntable(unittest.TestCase):
         self.assertEqual(doc["animations"][:-1], load(self.still)[0]["animations"])
         self.assertEqual(doc["animations"][-1]["name"], "Turntable")
 
+    def write_scene_variant(self, doc):
+        raw = self.still.read_bytes()
+        start = 20 + struct.unpack_from("<I", raw, 12)[0]
+        text = json.dumps(doc).encode()
+        text += b" " * (-len(text) % 4)
+        body = struct.pack("<I4s", len(text), b"JSON") + text + raw[start:]
+        source = self.dir / "scenes.glb"
+        source.write_bytes(raw[:8] + struct.pack("<I", 12 + len(body)) + body)
+        return source
+
+    def test_shared_or_missing_roots_fail_cleanly(self):
+        doc, _ = load(self.still)
+        del doc["scene"]
+        out = self.dir / "bad.glb"
+        for scenes, message in (
+            ([{"nodes": [0]}, {"nodes": [0]}], "share root nodes"),
+            ([{}, {"nodes": [0]}], "no root nodes"),
+            (None, "no scene"),
+        ):
+            with self.subTest(scenes=scenes):
+                if scenes is None:
+                    del doc["scenes"]
+                else:
+                    doc["scenes"] = scenes
+                source = self.write_scene_variant(doc)
+                r = self.run_tool("turntable.py", source, out, code=2)
+                self.assertIn(message, r.stderr)
+                self.assertFalse(out.exists())
+
+    def test_only_active_scene_turns(self):
+        doc, _ = load(self.still)
+        doc["scene"] = 1
+        doc["scenes"].append({"nodes": [len(doc["nodes"])]})
+        doc["nodes"].append({"mesh": 0})
+        self.still = self.write_scene_variant(doc)
+        _, result, _ = self.spin()
+        self.assertEqual(result["scene"], 1)
+        self.assertEqual(result["scenes"][0], doc["scenes"][0])
+        self.assertEqual(result["scenes"][1]["nodes"], [len(doc["nodes"])])
+        self.assertEqual(result["nodes"][-1]["children"], doc["scenes"][1]["nodes"])
+
     def test_bad_input_fails_cleanly(self):
         raw = self.still.read_bytes()
         size = struct.unpack_from("<I", raw, 12)[0]
