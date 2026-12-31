@@ -41,6 +41,7 @@ An artist can increase roughness to soften the highlights and project a narrower
 | A pattern and a seed | Repeatable weave, marble or noise textures applied to a UV-mapped swatch at a specified width. |
 | A shape and its parameters | QOFT-inspired fractal relief, cymatic plates and closed tori. |
 | A self-contained GLB | An animated turntable with a configurable pivot. Existing clips, materials and textures are preserved. |
+| Any self-contained GLB | Front, side, top and 3/4 views in one image, plus a report on size, holes, flipped faces, floating parts and missing UVs. |
 | A wave direction, loop duration and seed | An animated ocean GLB with morph targets and an optional floating ring. |
 | A WAV recording | A 3D ring whose tube thickens at louder passages. The mesh contains no audio. |
 | A studio lighting brief | A linear Radiance HDR environment with a warm key, cool fill and rim light, plus a PNG preview. |
@@ -135,6 +136,10 @@ On Windows, use `python` if the environment does not provide `python3`. Start a 
 
 > Add one four-second turn at 30 fps to this GLB. Turn it around its vertical axis through the origin. Keep the materials and existing animation clips intact.
 
+**Check a model before you use it**
+
+> Inspect this GLB. Show me the four views, then list anything I should fix before rendering or 3D printing.
+
 **Loop an ocean**
 
 > Generate a three-second looping ocean at 15 fps with a floating ring. Verify that both the waves and the ring return to their starting poses.
@@ -214,10 +219,15 @@ Run the tests from the repository root.
 python3 -B -m unittest discover -s tests -v
 ```
 
-The [test suite](tests) checks GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
+The [test suite](tests) checks model faults, GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.1.0 and upgrade notes</summary>
+<summary>Version 1.2.0 and upgrade notes</summary>
+
+**1.2.0**
+
+- Added `inspect_glb.py`. It draws a GLB from four sides and reports its size, parts and modeling faults, so an assistant can check its own work without a renderer.
+- The skill now asks assistants to inspect every GLB they create. Existing commands give the same output.
 
 **1.1.0**
 
