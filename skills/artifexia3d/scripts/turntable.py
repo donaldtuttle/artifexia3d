@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+import recipe
 from files import new_file
 
 
@@ -25,7 +26,7 @@ def read_glb(path):
     return doc, bytearray(raw[at + 8 : at + 8 + struct.unpack_from("<I", raw, at)[0]])
 
 
-def turntable(source, path, duration=4, fps=30, pivot=(0, 0)):
+def turntable(source, path, duration=4, fps=30, pivot=(0, 0), step=None):
     doc, data = read_glb(source)
     if not doc.get("scenes") or not doc.get("nodes"):
         raise ValueError("The GLB has no scene")
@@ -40,6 +41,14 @@ def turntable(source, path, duration=4, fps=30, pivot=(0, 0)):
         for i, other in enumerate(doc["scenes"])
     ):
         raise ValueError("Scenes share root nodes. Export a single scene first")
+    if step:
+        # Continue the model's own recipe if it still describes the file.
+        known = recipe.read(doc) and not recipe.edited(doc, data)
+        earlier = recipe.read(doc).get("steps") if known else None
+        if isinstance(earlier, list):
+            steps = [*earlier, step]
+        else:
+            steps = [{**step, "inputs": {"input": recipe.note(source)}}]
     frames = round(duration * fps)
 
     def add(values, kind, **bounds):
@@ -82,6 +91,8 @@ def turntable(source, path, duration=4, fps=30, pivot=(0, 0)):
     )
     data.extend(bytes(-len(data) % 4))
     doc["buffers"][0]["byteLength"] = len(data)
+    if step:
+        recipe.stamp(doc, data, steps)
     text = json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()
     text += b" " * (-len(text) % 4)
     with new_file(path) as f:
@@ -91,15 +102,19 @@ def turntable(source, path, duration=4, fps=30, pivot=(0, 0)):
     return dict(output=str(path), frames=frames, fps=fps, duration=duration)
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
+def options(p):
     p.add_argument("input", type=Path, help="Self-contained .glb file")
     p.add_argument("output", type=Path, help="New .glb file")
     p.add_argument("--duration", type=float, default=4, help="Seconds per turn, 1..60")
     p.add_argument("--fps", type=int, default=30, help="Keyframes per second, 10..60")
-    p.add_argument("--pivot", type=float, nargs=2, default=(0, 0), metavar=("X", "Z"),
+    p.add_argument("--pivot", type=float, nargs=2, default=(0.0, 0.0), metavar=("X", "Z"),
                    help="Center of the turn in meters. Default is the origin.")
-    a = p.parse_args()
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__)
+    options(p)
+    a = p.parse_args(argv)
     if a.output.suffix.lower() != ".glb" or a.output.exists() or a.output.is_symlink():
         p.error("Choose a fresh .glb path")
     if not (1 <= a.duration <= 60 and 10 <= a.fps <= 60):
@@ -109,7 +124,8 @@ def main():
     if not np.isfinite(a.pivot).all():
         p.error("Use a finite pivot")
     try:
-        info = turntable(a.input, a.output, a.duration, a.fps, a.pivot)
+        step = recipe.step("turntable", p, a, ["duration", "fps", "pivot"])
+        info = turntable(a.input, a.output, a.duration, a.fps, a.pivot, step)
     except (OSError, ValueError, LookupError, struct.error) as exc:
         p.error(str(exc))
     print(json.dumps(info))
