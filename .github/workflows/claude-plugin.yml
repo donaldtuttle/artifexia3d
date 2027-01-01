@@ -34,6 +34,22 @@ jobs:
           else
             python -B tools/build_claude_plugin.py
           fi
+      - name: Validate the packaged plugin with Claude Code
+        shell: bash
+        env:
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+          DISABLE_AUTOUPDATER: "1"
+          CLAUDE_CONFIG_DIR: ${{ runner.temp }}/claude-config
+        run: |
+          set -euo pipefail
+          unpacked="$RUNNER_TEMP/artifexia3d"
+          python -B -m zipfile -e dist/artifexia3d.plugin "$unpacked"
+          # Install only the pinned Linux validator, without lifecycle scripts.
+          npm install --prefix "$RUNNER_TEMP/validator" --ignore-scripts --no-save --no-fund --no-audit \
+            @anthropic-ai/claude-code-linux-x64@2.1.358
+          cli="$RUNNER_TEMP/validator/node_modules/@anthropic-ai/claude-code-linux-x64/claude"
+          echo "b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5  $cli" | sha256sum -c -
+          "$cli" plugin validate "$unpacked" --profile directory --strict
       - name: Attach and verify the plugin
         if: github.ref_type == 'tag'
         env:

@@ -3,7 +3,7 @@ name: artifexia3d
 license: MIT
 compatibility: Python 3.10+ with Pillow, NumPy and SciPy for the local scripts.
 metadata:
-  version: "1.4.0"
+  version: "1.4.1"
 description: Use ArtIfexia3D for procedural 3D modeling, procedural textures, PBR materials and GLB exports. Generate weave, marble and noise patterns or turn material photos into PBR texture maps and OpenPBR layers. Export displaced swatches as textured GLB or UV-mapped OBJ files. Animate GLB turntables and looping oceans. Build bottles, jars, cases and knobs in millimeters, assemble and light them, and animate hinges, knobs, exploded views, WAV-driven parts and FPV flights. Inspect any GLB for holes, flipped faces, floating parts and scale. Model fractal terrain, cymatic plates, QOFT-inspired geometry and audio-reactive tori. Use for seamless swatches, glTF ORM packing, KeyShot shader setup, U3M inspection, HDRI studio lighting, scenic 360 panoramas, matched perspective backplates, camera framing and environment seam checks.
 ---
 

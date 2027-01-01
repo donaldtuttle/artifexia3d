@@ -123,12 +123,12 @@ To reproduce a particular design, save the script revision, commands, seeds, dep
 
 ### Claude plugin
 
-**[Download artifexia3d.plugin (v1.4.0)](https://raw.githubusercontent.com/donaldtuttle/artifexia3d/main/downloads/v1.4.0/artifexia3d.plugin)** · [Browse releases](https://github.com/donaldtuttle/artifexia3d/releases)
+**[Download the latest artifexia3d.plugin](https://github.com/donaldtuttle/artifexia3d/releases/latest/download/artifexia3d.plugin)** · [Browse releases](https://github.com/donaldtuttle/artifexia3d/releases)
 
-1. Save the `.plugin` file and leave it zipped. For newer versions, open the release you want and choose **artifexia3d.plugin** under **Assets**.
-2. In Claude Desktop or Claude on the web, open **Customize → Plugins**. If you see separate Chat and Cowork tabs, open **Cowork** first.
-3. Choose **Add → Upload plugin**, select the file and follow the prompts. Start a new chat and type `/` to find ArtIfexia3D.
-4. Try this prompt in a session that can run Python and return files.
+1. Save the `.plugin` file and leave it zipped.
+2. Open [Plugins](https://claude.ai/plugins) in Claude on the web or use **Plugins** in Claude Desktop. If the sidebar says **Customize**, open **Customize → Plugins**.
+3. Choose **Add → Upload plugin**, select the file and check that ArtIfexia3D is enabled under **Your plugins**. Attaching the file to a conversation only shares it with that chat.
+4. Start a chat with code execution enabled. Open **+** or type `/` to select ArtIfexia3D. In Claude Code, use `/artifexia3d:artifexia3d` for the installed plugin.
 
 > Use ArtIfexia3D to make a 38 mm fluted knob with a 6 mm bore. Return the GLB and its four inspection views.
 
@@ -250,9 +250,11 @@ From a checkout, run this command with Python 3.10 or later. The builder uses th
 python3 -B tools/build_claude_plugin.py
 ```
 
-The output is `dist/artifexia3d.plugin`. The builder reads the version from [SKILL.md](skills/artifexia3d/SKILL.md) and includes the skill, its license, scripts, references and agent metadata.
+The output is `dist/artifexia3d.plugin`. It contains the [plugin guide](docs/claude-plugin.md) as `README.md`, the MIT license, the cube icon and the full [skill](skills/artifexia3d). The archive uses fixed timestamps so checkout times do not change its contents.
 
-When you publish a GitHub release, the [Claude plugin workflow](.github/workflows/claude-plugin.yml) builds from the tagged commit. Use a tag matching the skill version, such as `v1.4.0`. The workflow attaches `artifexia3d.plugin` to the release and downloads it again to verify the bytes. Reruns leave existing assets intact and report a mismatch if the bytes differ. To retry manually, select **Actions → Claude plugin → Run workflow** and choose the release tag. Selecting a branch runs only the packaging checks and build.
+For a new release, set the same version in [SKILL.md](skills/artifexia3d/SKILL.md) and the [plugin manifest](.claude-plugin/plugin.json). The build fails if they disagree. Publish a GitHub release with the matching tag, such as `v1.4.1`.
+
+The [release workflow](.github/workflows/claude-plugin.yml) checks the tag, runs the packaging tests and validates the unpacked archive with Claude Code’s strict directory checks. It then attaches `artifexia3d.plugin` to the release and downloads it again for a byte comparison. The download link above follows the latest release. For a retry, choose **Actions → Claude plugin → Run workflow** and select the release tag. An existing asset is checked and left intact. Selecting a branch runs only the checks and build.
 
 ## Scope and verification
 
@@ -270,7 +272,12 @@ python3 -B -m unittest discover -s tests -v
 The [test suite](tests) checks model faults, exact rebuilds, product dimensions, part motion, flight clearance, GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.4.0 and upgrade notes</summary>
+<summary>Version 1.4.1 and upgrade notes</summary>
+
+**1.4.1**
+
+- Added the author, cube icon, installation and usage guide, and top-level MIT license to the Claude plugin.
+- Added version checks and strict plugin validation to the release process. The modeling, inspection and material tools are unchanged.
 
 **1.4.0**
 
