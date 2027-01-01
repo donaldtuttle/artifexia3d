@@ -1,0 +1,54 @@
+name: Claude plugin
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: claude-plugin-${{ github.ref }}
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Test packaging
+        run: python -B -m unittest discover -s tests -p test_claude_plugin.py -v
+      - name: Build the tagged skill
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            python -B tools/build_claude_plugin.py --tag "$GITHUB_REF_NAME"
+          else
+            python -B tools/build_claude_plugin.py
+          fi
+      - name: Attach and verify the plugin
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset=artifexia3d.plugin
+          tag="$GITHUB_REF_NAME"
+          existing=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          if ! grep -Fxq "$asset" <<< "$existing"; then
+            gh release upload "$tag" "dist/$asset" --repo "$GITHUB_REPOSITORY"
+          fi
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --output "$RUNNER_TEMP/$asset"
+          cmp "dist/$asset" "$RUNNER_TEMP/$asset" || {
+            echo "::error::The existing plugin differs from this build. Left the release asset intact."
+            exit 1
+          }
