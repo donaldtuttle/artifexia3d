@@ -1,4 +1,12 @@
 {
   "name": "artifexia3d",
-  "description": "Build editable 3D models, PBR materials and motion as GLB files. Makes bottles, jars, cases and knobs in millimeters, product turntables, exploded views, camera flights, looping oceans, terrain, textured swatches, HDR studio lights and backplates. Checks GLB files for modeling faults and rebuilds a finished model with one setting changed. Prepares materials for KeyShot."
+  "version": "1.4.1",
+  "description": "Build editable 3D models, PBR materials and motion as GLB files. Makes bottles, jars, cases and knobs in millimeters, product turntables, exploded views, camera flights, looping oceans, terrain, textured swatches, HDR studio lights and backplates. Checks GLB files for modeling faults and rebuilds a finished model with one setting changed. Prepares materials for KeyShot.",
+  "author": {
+    "name": "Donald Tuttle",
+    "url": "https://github.com/donaldtuttle"
+  },
+  "homepage": "https://github.com/donaldtuttle/artifexia3d",
+  "license": "MIT",
+  "icon": "./.claude-plugin/icon.png"
 }

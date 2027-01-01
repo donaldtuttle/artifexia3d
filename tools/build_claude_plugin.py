@@ -11,14 +11,27 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = Path("skills/artifexia3d")
 MANIFEST = Path(".claude-plugin/plugin.json")
+ICON = Path(".claude-plugin/icon.png")
+README = Path("docs/claude-plugin.md")
 # Use the original Claude archive's timestamp so checkout times never affect the build.
 ZIP_DATE = (2026, 12, 31, 23, 39, 8)
 
 
+def read_file(base, path):
+    if path.is_symlink() or not path.resolve().is_relative_to(base.resolve()):
+        raise ValueError(f"Unexpected link: {path}")
+    if not path.is_file() or not path.stat().st_size:
+        raise ValueError(f"Missing or empty plugin input: {path}")
+    return path.read_bytes()
+
+
 def build(root, tag=None):
     skill = root / SKILL
-    manifest = json.loads((root / MANIFEST).read_text("utf-8"))
-    source = (skill / "SKILL.md").read_text("utf-8")
+    if skill.is_symlink() or not skill.resolve().is_relative_to(root.resolve()):
+        raise ValueError(f"Unexpected link: {skill}")
+    manifest_bytes = read_file(root, root / MANIFEST)
+    manifest = json.loads(manifest_bytes)
+    source = read_file(skill, skill / "SKILL.md").decode("utf-8").replace("\r\n", "\n")
     header, end, _ = source.removeprefix("---\n").partition("\n---\n")
     if not source.startswith("---\n") or not end:
         raise ValueError("Missing SKILL.md front matter")
@@ -26,21 +39,30 @@ def build(root, tag=None):
     if len(versions) != 1:
         raise ValueError("Expected one metadata.version in SKILL.md")
     version = versions[0]
+    if manifest.get("version") != version:
+        raise ValueError(f"Claude plugin version does not match skill version {version}")
     if tag is not None and tag not in (version, "v" + version):
         raise ValueError(f"Release tag {tag!r} does not match skill version {version}")
-    if manifest["name"] != SKILL.name or f"name: {SKILL.name}" not in header.splitlines():
+    if manifest.get("name") != SKILL.name or f"name: {SKILL.name}" not in header.splitlines():
         raise ValueError("Claude plugin and skill names must match")
-    manifest.pop("version", None)
-    manifest = {"name": manifest.pop("name"), "version": version, **manifest}
-    entries = {MANIFEST.as_posix(): json.dumps(manifest, indent=2).encode()}
+    if not manifest.get("author", {}).get("name") or manifest.get("license") != "MIT":
+        raise ValueError("Claude plugin requires an author and MIT license")
+    if manifest.get("icon") != "./" + ICON.as_posix():
+        raise ValueError("Claude plugin icon path must match the packaged icon")
+    entries = {
+        MANIFEST.as_posix(): manifest_bytes,
+        ICON.as_posix(): read_file(root, root / ICON),
+        "README.md": read_file(root, root / README),
+        "LICENSE": read_file(root, root / "LICENSE"),
+    }
     for pattern in ("SKILL.md", "LICENSE", "agents/openai.yaml", "references/*.md", "scripts/*.py"):
         paths = sorted(p for p in skill.glob(pattern) if not p.name.startswith("."))
         if not paths:
             raise ValueError(f"Missing plugin input: {pattern}")
         for path in paths:
-            if path.is_symlink() or not path.resolve().is_relative_to(skill.resolve()):
-                raise ValueError(f"Unexpected link: {path}")
-            entries[path.relative_to(root).as_posix()] = path.read_bytes()
+            entries[path.relative_to(root).as_posix()] = read_file(skill, path)
+    if entries["LICENSE"] != entries[(SKILL / "LICENSE").as_posix()]:
+        raise ValueError("Root and skill licenses must match")
 
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w") as archive:
