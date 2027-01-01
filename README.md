@@ -6,7 +6,7 @@
 
 You can also build a studio lighting setup for KeyShot and generate matching backplates from the same HDRI.
 
-[Install](#install-or-update) · [Run the demo](#run-from-a-checkout) · [Benchmark](#cross-platform-reproducibility) · [View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [MIT license](LICENSE)
+[Claude plugin](#claude-plugin) · [Install with npx](#install-with-npx) · [Run the demo](#run-from-a-checkout) · [Benchmark](#cross-platform-reproducibility) · [View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [MIT license](LICENSE)
 
 > Use this photo of a 240 mm wide upholstery swatch. Keep the full frame. Create a 2 × 2 repeat preview, an OpenPBR texture set and a 3D sample with a little sheen.
 
@@ -121,11 +121,30 @@ To reproduce a particular design, save the script revision, commands, seeds, dep
 
 ## Install or update
 
+### Claude plugin
+
+**[Download artifexia3d.plugin (v1.4.0)](https://raw.githubusercontent.com/donaldtuttle/artifexia3d/main/downloads/v1.4.0/artifexia3d.plugin)** · [Browse releases](https://github.com/donaldtuttle/artifexia3d/releases)
+
+1. Save the `.plugin` file and leave it zipped. For newer versions, open the release you want and choose **artifexia3d.plugin** under **Assets**.
+2. In Claude Desktop or Claude on the web, open **Customize → Plugins**. If you see separate Chat and Cowork tabs, open **Cowork** first.
+3. Choose **Add → Upload plugin**, select the file and follow the prompts. Start a new chat and type `/` to find ArtIfexia3D.
+4. Try this prompt in a session that can run Python and return files.
+
+> Use ArtIfexia3D to make a 38 mm fluted knob with a 6 mm bore. Return the GLB and its four inspection views.
+
+The plugin includes the same scripts as the [public skill](skills/artifexia3d). They need Python 3.10+, Pillow, NumPy and SciPy. If you manage the Python environment yourself, use the [dependency instructions](#python-dependencies) below. For help with the upload, see [Claude’s plugin guide](https://support.claude.com/en/articles/13837440-use-plugins-in-claude).
+
+### Install with npx
+
 Use Node.js with `npx` to install the skill in the project. Choose the target agent when prompted.
 
 ```sh
 npx skills add donaldtuttle/artifexia3d --skill artifexia3d
 ```
+
+To update a project install, run `npx skills update artifexia3d -p`. For a global install, use `-g` instead.
+
+### Python dependencies
 
 Activate the **Python 3.10+** virtual environment used by the agent and install the dependencies.
 
@@ -133,7 +152,7 @@ Activate the **Python 3.10+** virtual environment used by the agent and install 
 python3 -m pip install pillow numpy scipy
 ```
 
-On Windows, use `python` if the environment does not provide `python3`. Start a fresh agent session after installation. To update a project install, run `npx skills update artifexia3d -p`. For a global install, use `-g` instead.
+On Windows, use `python` if the environment does not provide `python3`. Start a fresh agent session after installation.
 
 ## Try it
 
@@ -222,6 +241,18 @@ A valid GLB can still light a raised feature like a dent. With the light above t
 ![The older export lights the lower slopes. The corrected export and displaced geometry both light the upper slopes.](docs/glb-relief.png)
 
 Godot 4.8 imported the three samples. A CPU calculation applied the same directional light to each. The correction in v1.0.0 uses `TANGENT.w = +1` with a +Y normal map. Viewers that recalculate tangents may hide the difference.
+
+## Build the Claude plugin
+
+From a checkout, run this command with Python 3.10 or later. The builder uses the standard library.
+
+```sh
+python3 -B tools/build_claude_plugin.py
+```
+
+The output is `dist/artifexia3d.plugin`. The builder reads the version from [SKILL.md](skills/artifexia3d/SKILL.md) and includes the skill, its license, scripts, references and agent metadata.
+
+When you publish a GitHub release, the [Claude plugin workflow](.github/workflows/claude-plugin.yml) builds from the tagged commit. Use a tag matching the skill version, such as `v1.4.0`. The workflow attaches `artifexia3d.plugin` to the release and downloads it again to verify the bytes. Reruns leave existing assets intact and report a mismatch if the bytes differ. To retry manually, select **Actions → Claude plugin → Run workflow** and choose the release tag. Selecting a branch runs only the packaging checks and build.
 
 ## Scope and verification
 
