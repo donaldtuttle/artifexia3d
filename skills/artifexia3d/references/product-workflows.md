@@ -43,7 +43,11 @@ Use existing mesh branches or add named procedural parts in `--parts`. Each new 
 
 Choose `three-point`, `outdoor` or `rim`. The GLB includes named KHR_lights_punctual lights. Three-point uses key, fill and rim spots. Outdoor uses a directional sun, sky fill and bounce. Rim uses two edge spots and a weaker front fill. The latter two fill sources in the outdoor preset approximate diffuse light. There is no generated sky image.
 
-By default the tool fits a perspective camera to the resting model and every clip already in the file. Add motion first so that moving parts stay in frame. Azimuth runs from +Z toward +X. Elevation is above the horizon and FOV is vertical. Use `--target-mm=0,30,-3` to override the target, or `--camera Profile` to use a named camera node at its rest pose. With a named camera and automatic target, the center is projected onto the camera axis. Setups are static. Rebuild the rig after changing the angle.
+Add motion before running `product_lighting.py`. The tool fits a fixed camera and sizes the lights using the resting model and sampled poses from each existing clip. If you add or change motion later, fit the rig again.
+
+The fit samples translation, rotation and scale at every key and at 33 evenly spaced times per clip. It also samples three intermediate poses per interval for smooth rotations and cubic curves. Review fast changes in playback because a peak between samples can still fall outside the frame. The fit ignores animated morph weights. Bake skinned meshes before fitting.
+
+Azimuth runs from +Z toward +X. Elevation is above the horizon and FOV is vertical. Use `--target-mm=0,30,-3` to override the target, or `--camera Profile` to use a named camera node at its rest pose. With a named camera and automatic target, the center is projected onto the camera axis. Setups are static. Rebuild the rig after changing the angle.
 
 `--lux` sets the key's normal illuminance at the target. Spot intensity in candela is lux times the squared distance in meters. A directional source uses lux directly. `--distance 3` means three subject radii. The modest default of 5 lux is tuned for interactive viewing. Metered scenes may need 500 lux or more with matching camera exposure. In Export Viewer disable built-in lights and ground light pools when judging the embedded rig separately. KeyShot import of glTF lights and cameras needs version-specific verification.
 
@@ -80,7 +84,7 @@ python3 -B scripts/remake.py /work/flight.glb /work/higher.glb --set flythrough.
 
 The recipe is stored at `asset.extras.artifexia3d`, with one entry in `steps` for each command. [Change a finished model](../SKILL.md#change-a-finished-model) explains the result and its checks. These points matter for longer chains.
 
-- Name the script when several steps share a setting, as in `motion.duration`. If a script appears twice, use the step number, starting at 1, as in `4.angle`.
+- Name the script when several steps share a setting, as in `motion.duration`. If a script appears twice, use the step number, starting at 1, as in `3.angle` for the hinge in the case example.
 - Every script here continues the recipe of its input. A flight over a studio.py terrain can therefore change its seed with `--set studio.seed=8`.
 - A model from another app has no recipe. The first script that opens it keeps a copy of its scene description, so a rebuild does not need the original file. Its shape cannot be changed. Swap it with `--input input=/work/new.glb`.
 - An audio clip keeps the measured movement. A rebuild does not need the WAV. A new `fps` resamples that movement. For another recording, use `--input wav=/work/other.wav`.

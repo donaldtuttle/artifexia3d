@@ -1,8 +1,16 @@
 # ArtIfexia3D changelog
 
-[Version 1.9.0](https://github.com/donaldtuttle/artifexia3d/releases/tag/v1.9.0) combines the city features developed in 1.7.0 through 1.9.0. See the [README](README.md#scope-and-verification) for earlier upgrade notes.
+See the [README](README.md#scope-and-verification) for earlier upgrade notes.
+
+## [1.9.1](https://github.com/donaldtuttle/artifexia3d/releases/tag/v1.9.1)
+
+- [PR #19](https://github.com/donaldtuttle/artifexia3d/pull/19) updates `product_lighting.py` to fit the camera and light rig to the resting product and sampled motion in each existing clip. Run `motion.py` before `product_lighting.py`.
+- Camera fitting now accounts for opposite-sign rotation keys, stepped motion, cubic tangents and short movements between evenly spaced samples.
+- Rebuilding a previously animated and automatically lit model may change its framing. Named cameras retain their rest pose. See the [product guide](skills/artifexia3d/references/product-workflows.md#physical-light-rigs) for sampling limits.
 
 ## 1.9.0
+
+[Version 1.9.0](https://github.com/donaldtuttle/artifexia3d/releases/tag/v1.9.0) combines the city features developed in 1.7.0 through 1.9.0.
 
 - Added a cyberpunk city with neon facades, moving air cars, advertising barges, a holographic whale and two embedded cameras.
 - `city.py` discovers `city_NAME.py` styles alongside the scripts or in the directory specified by `ARTIFEXIA3D_STYLES`. The [style guide](skills/artifexia3d/references/city-styles.md) includes a working example.

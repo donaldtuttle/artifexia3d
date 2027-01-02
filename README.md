@@ -150,7 +150,7 @@ To reproduce a particular design, save the script revision, commands, seeds, dep
 
 ## Install or update
 
-[ArtIfexia3D v1.9.0](https://github.com/donaldtuttle/artifexia3d/releases/tag/v1.9.0) includes the same skill in all three downloads. Choose one format for your agent.
+[ArtIfexia3D v1.9.1](https://github.com/donaldtuttle/artifexia3d/releases/tag/v1.9.1) includes the same skill in all three downloads. Choose one format for your agent.
 
 | Format | Use |
 | --- | --- |
@@ -203,7 +203,7 @@ On Windows, use `python` if the environment does not provide `python3`. Start a 
 
 **Build and open a case**
 
-> Build a 120 × 78 × 56 mm case with 2.4 mm walls and a fluted knob centered on its right side. Add three-point lights and open the lid by 96 degrees.
+> Build a 120 × 78 × 56 mm case with 2.4 mm walls and a fluted knob centered on its right side. Animate the lid opening 96 degrees, then fit the camera and add three-point lighting.
 
 **Fly over a landscape**
 
@@ -289,7 +289,7 @@ python3 -B tools/build_claude_plugin.py --standalone
 
 The builder writes `artifexia3d.plugin`, `artifexia3d.skill` and `artifexia3d.zip` to `dist/`. The plugin contains the [plugin guide](docs/claude-plugin.md) as `README.md`, the MIT license, the cube icon and the full [skill](skills/artifexia3d). All three archives use fixed timestamps and include the [third-party notices](THIRD_PARTY_NOTICES.md).
 
-For a new release, set the same version in [SKILL.md](skills/artifexia3d/SKILL.md) and the [plugin manifest](.claude-plugin/plugin.json). The build fails if they disagree. Publish a GitHub release with the matching tag, such as `v1.9.0`.
+For a new release, set the same version in [SKILL.md](skills/artifexia3d/SKILL.md) and the [plugin manifest](.claude-plugin/plugin.json). The build fails if they disagree. Publish a GitHub release with the matching tag, such as `v1.9.1`.
 
 The [release workflow](.github/workflows/claude-plugin.yml) checks the tag, runs the packaging tests and validates the unpacked archive with Claude Code’s strict directory checks. It attaches the three archives to the release and downloads each one for a byte comparison. The download links above follow the latest release. For a retry, choose **Actions → Claude plugin → Run workflow** and select the release tag. An existing asset is checked and left intact. Selecting a branch runs only the checks and build.
 
@@ -309,7 +309,12 @@ python3 -B -m unittest discover -s tests -v
 The [test suite](tests) checks model faults, exact rebuilds, product dimensions, part motion, flight clearance, GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.9.0 and upgrade notes</summary>
+<summary>Version 1.9.1 and upgrade notes</summary>
+
+**1.9.1**
+
+- The fitted product camera and lights now account for moving parts. [Animate the product before lighting it](skills/artifexia3d/references/product-workflows.md#physical-light-rigs).
+- Rebuilding an animated model with automatic framing can change the composition. A named camera keeps its original pose.
 
 **1.9.0**
 
