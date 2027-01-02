@@ -19,8 +19,8 @@ Run from the directory containing `SKILL.md` with Python 3.10 or newer, NumPy, S
 ```sh
 python3 -B scripts/product.py /work/case.glb --kind case --width-mm 120 --depth-mm 78 --height-mm 56 --lid-mm 11 --wall-mm 2.4 --bevel-mm 1 --corner-mm 14
 python3 -B scripts/assemble.py /work/case.glb /work/fitted.glb --parts '{"Handle":{"kind":"knob","height_mm":14,"diameter_mm":23,"rotate_deg":[0,0,-90]}}' --relations 'Lid sits on Body, Handle centered on the right'
-python3 -B scripts/product_lighting.py /work/fitted.glb /work/studio.glb --preset three-point --azimuth 38 --elevation 24 --lux 5
-python3 -B scripts/motion.py /work/studio.glb /work/open.glb --kind hinge --part Lid --angle 96 --duration 4 --fps 60
+python3 -B scripts/motion.py /work/fitted.glb /work/moving.glb --kind hinge --part Lid --angle 96 --duration 4 --fps 60
+python3 -B scripts/product_lighting.py /work/moving.glb /work/open.glb --preset three-point --azimuth 38 --elevation 24 --lux 5
 python3 -B scripts/inspect_glb.py /work/open.glb /work/open-views.png
 ```
 
@@ -43,7 +43,7 @@ Use existing mesh branches or add named procedural parts in `--parts`. Each new 
 
 Choose `three-point`, `outdoor` or `rim`. The GLB includes named KHR_lights_punctual lights. Three-point uses key, fill and rim spots. Outdoor uses a directional sun, sky fill and bounce. Rim uses two edge spots and a weaker front fill. The latter two fill sources in the outdoor preset approximate diffuse light. There is no generated sky image.
 
-By default the tool fits a perspective camera to the rest bounds. Azimuth runs from +Z toward +X. Elevation is above the horizon and FOV is vertical. Use `--target-mm=0,30,-3` to override the target, or `--camera Profile` to use a named camera node at its rest pose. With a named camera and automatic target, the center is projected onto the camera axis. Setups are static. Rebuild the rig after changing the angle.
+By default the tool fits a perspective camera to the resting model and every clip already in the file. Add motion first so that moving parts stay in frame. Azimuth runs from +Z toward +X. Elevation is above the horizon and FOV is vertical. Use `--target-mm=0,30,-3` to override the target, or `--camera Profile` to use a named camera node at its rest pose. With a named camera and automatic target, the center is projected onto the camera axis. Setups are static. Rebuild the rig after changing the angle.
 
 `--lux` sets the key's normal illuminance at the target. Spot intensity in candela is lux times the squared distance in meters. A directional source uses lux directly. `--distance 3` means three subject radii. The modest default of 5 lux is tuned for interactive viewing. Metered scenes may need 500 lux or more with matching camera exposure. In Export Viewer disable built-in lights and ground light pools when judging the embedded rig separately. KeyShot import of glTF lights and cameras needs version-specific verification.
 

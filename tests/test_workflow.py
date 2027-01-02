@@ -278,6 +278,55 @@ class Workflow(unittest.TestCase):
                     lux = key["intensity"] / (1 if rig == "outdoor" else v @ v)
                     self.assertAlmostEqual(lux, 800.0)
 
+    def test_fitted_camera_keeps_moving_parts_in_frame(self):
+        opened = self.run_tool(motion, self.fitted(), *"--kind hinge --part Lid --angle 100".split())
+        for elevation in (-30, 24, 70):
+            doc, data = scene.load(self.run_tool(product_lighting, opened, "--elevation", elevation))
+            view = np.linalg.inv(scene.world_matrix(doc, scene.resolve(doc, "Product camera 1")))
+            slope = np.tan(doc["cameras"][0]["perspective"]["yfov"] / 2)
+            track = doc["animations"][0]
+            lid = track["channels"][0]["target"]["node"]
+            turns = scene.accessor(doc, data, track["samplers"][0]["output"])
+            for turn in turns[::10]:
+                doc["nodes"][lid]["rotation"] = turn.tolist()
+                lo, hi = scene.bounds(doc, data)
+                corners = np.array(np.meshgrid(*zip(lo, hi))).reshape(3, -1).T
+                x, y, z = (corners @ view[:3, :3].T + view[:3, 3]).T
+                self.assertTrue((np.maximum(abs(x), abs(y)) < -z * slope).all())
+
+    def test_motion_bounds_follow_gltf_interpolation(self):
+        h = np.sqrt(0.5)
+        # Each case gives keys, values, interpolation, path and the farthest X in the clip.
+        # The part is a cube from -1 to 1. Resting, it reaches 1.
+        cases = dict(
+            opposite_signs=([0, 1], [[0, 0, 0, 1], [0, 0, 0, -1]], "LINEAR", "rotation", 1),
+            quarter_turn=([0, 1], [[0, 0, 0, 1], [0, 0, h, -h]], "LINEAR", "rotation", 2**0.5),
+            step_turn=([0, 1], [[0, 0, 0, 1], [0, 0, h, h]], "STEP", "rotation", 1),
+            step_move=([0, 1, 2], [[0, 0, 0], [3, 0, 0], [0, 0, 0]], "STEP", "translation", 4),
+            short_spike=(
+                [0, 5.01, 5.02, 5.03, 10], [[x, 0, 0] for x in (0, 0, 7, 0, 0)], "LINEAR", "translation", 8
+            ),
+            # Equal values, but the tangents swing out by 4 · (1/8 + 1/8) = 1 halfway.
+            curve=([0, 1], [[x, 0, 0] for x in (0, 0, 4, -4, 0, 0)], "CUBICSPLINE", "translation", 2),
+        )
+        corners = np.array(np.meshgrid([-1, 1], [-1, 1], [-1, 1])).reshape(3, -1).T
+        for name, (keys, values, mode, path, farthest) in cases.items():
+            with self.subTest(name):
+                doc, data = scene.empty_scene()
+                faces = [[0, 1, 2], [1, 2, 3], [4, 5, 6], [5, 6, 7]]
+                uv = np.zeros((8, 2))
+                node = scene.add_mesh(doc, data, "Cube", corners, corners, uv, faces, [1, 1, 1])
+                sampler = dict(
+                    input=scene.store(doc, data, keys, "SCALAR"),
+                    output=scene.store(doc, data, values, f"VEC{len(values[0])}"),
+                    interpolation=mode,
+                )
+                channel = dict(sampler=0, target=dict(node=node, path=path))
+                doc["animations"] = [dict(samplers=[sampler], channels=[channel])]
+                low, high = scene.motion_bounds(doc, data)
+                self.assertAlmostEqual(high[0], farthest, 5)
+                product_lighting.apply(doc, data, {})
+
     def test_author_camera_and_world_frame(self):
         doc, data = scene.load(self.case())
         doc["cameras"] = [dict(type="perspective", perspective=dict(znear=0.001, yfov=0.8))]
