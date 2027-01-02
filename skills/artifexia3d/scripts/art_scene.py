@@ -224,6 +224,34 @@ def bounds(doc, data, index=None):
     return low, high
 
 
+def motion_bounds(doc, data):
+    """Return the bounds of the resting model and of every clip, sampled at 33 times."""
+    low, high = bounds(doc, data)
+    for clip in doc.get("animations", []):
+        tracks = []
+        for channel in clip["channels"]:
+            node, path = channel["target"].get("node"), channel["target"]["path"]
+            if node is None or path not in ("translation", "rotation", "scale"):
+                continue
+            sampler = clip["samplers"][channel["sampler"]]
+            times = accessor(doc, data, sampler["input"])
+            values = accessor(doc, data, sampler["output"])
+            if sampler.get("interpolation") == "CUBICSPLINE":
+                values = values[1::3]  # Leave out the tangents.
+            tracks.append((node, path, times, values))
+        end = max((times[-1] for _, _, times, _ in tracks), default=0)
+        for t in np.linspace(0, end, 33) if end else ():
+            nodes = [dict(n) for n in doc["nodes"]]
+            for node, path, times, values in tracks:
+                value = np.array([np.interp(t, times, v) for v in values.T])
+                if path == "rotation":
+                    value /= np.linalg.norm(value)
+                nodes[node][path] = value.tolist()
+            lo, hi = bounds({**doc, "nodes": nodes}, data)
+            low, high = np.minimum(low, lo), np.maximum(high, hi)
+    return low, high
+
+
 def check_settings(defaults, settings):
     if not isinstance(settings, dict) or set(settings) - set(defaults):
         raise ValueError("Unknown setting")

@@ -2,7 +2,7 @@
 
 import numpy as np
 from scipy.spatial.transform import Rotation
-from art_scene import add_options, bounds, resolve, root, run, world_matrix
+from art_scene import add_options, bounds, motion_bounds, resolve, root, run, world_matrix
 
 DEFAULTS = dict(
     preset="three-point",
@@ -85,7 +85,8 @@ def apply(doc, data, settings):
         raise ValueError(
             "Use positive lux, distance 1.5..100 radii, FOV 5..140 and elevation within ±90 degrees"
         )
-    lo, hi = bounds(doc, data)
+    # A new camera has to keep moving parts in frame. A named one is used at its rest pose.
+    lo, hi = bounds(doc, data) if s["camera"] else motion_bounds(doc, data)
     center = (lo + hi) / 2
     up = np.array([0.0, 1.0, 0.0])
     auto = s["target_mm"].strip().lower() == "auto"
