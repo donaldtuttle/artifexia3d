@@ -20,6 +20,12 @@ The model stores the settings used to build it. For a project that used an exter
 
 The [city guide](skills/artifexia3d/references/craft-and-flight.md#cities) covers the modern, steampunk and cyberpunk styles. Open the GLB in [Export Viewer](https://donaldtuttle.github.io/Export-Viewer-Web/) and load the HDR for lighting. Keep any [custom style](skills/artifexia3d/references/city-styles.md) with the project for future rebuilds.
 
+## Prepare a custom environment
+
+> Extend this render into a 360° HDR and identify the estimated lighting and reconstructed areas. Prepare three lighting spheres, the light report and a matching shot for Export Viewer.
+
+Follow the [HDRI guide](skills/artifexia3d/references/hdri-from-render.md). For a full 2:1 Radiance HDR, start directly with `hdri_handoff.py`. Use Export Viewer skill v1.1.2 or later for the raster sun and shadow settings.
+
 ## Set up a local Python environment
 
 The tools require Python 3.10 or newer. In the environment Claude uses to run the scripts, install the dependencies.
@@ -27,6 +33,8 @@ The tools require Python 3.10 or newer. In the environment Claude uses to run th
 ```sh
 python3 -m pip install pillow numpy scipy
 ```
+
+The render-to-HDR and lighting handoff tools also use `opencv-python-headless`. Install `OpenEXR>=3.3` for optional EXR output or `mitsuba` to render the spheres independently.
 
 The [workflow guide](skills/artifexia3d/SKILL.md) covers inspection, materials, lighting and animation. See the [project on GitHub](https://github.com/donaldtuttle/artifexia3d) for examples and the [latest release](https://github.com/donaldtuttle/artifexia3d/releases/latest) for updates.
 

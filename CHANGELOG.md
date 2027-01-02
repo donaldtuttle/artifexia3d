@@ -2,6 +2,12 @@
 
 See the [README](README.md#scope-and-verification) for earlier upgrade notes.
 
+## [1.10.0](https://github.com/donaldtuttle/artifexia3d/releases/tag/v1.10.0)
+
+- Extend a render into a 360° environment with camera measurement, two perspective examples, panorama completion and optional EXR output. The [HDRI guide](skills/artifexia3d/references/hdri-from-render.md) explains the limits of estimated lighting and reconstructed areas.
+- Generate a sphere GLB, starting shot and light report with `hdri_handoff.py`. Use Export Viewer skill v1.1.2 for directional raster shadows.
+- Include the ribbed drum settings in the Claude plugin and both standalone archives. Only the new HDR tools require OpenCV.
+
 ## [1.9.1](https://github.com/donaldtuttle/artifexia3d/releases/tag/v1.9.1)
 
 - [PR #19](https://github.com/donaldtuttle/artifexia3d/pull/19) updates `product_lighting.py` to fit the camera and light rig to the resting product and sampled motion in each existing clip. Run `motion.py` before `product_lighting.py`.

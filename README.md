@@ -79,6 +79,8 @@ An artist can increase roughness to soften the highlights and project a narrower
 | A wave direction, loop duration and seed | An animated ocean GLB with morph targets and an optional floating ring. |
 | A WAV recording | A 3D ring whose tube thickens at louder passages, or up to three parts that move with the kick, bass and hats. The GLB contains no audio. |
 | A studio lighting brief | A linear Radiance HDR environment with a warm key, cool fill and rim light, plus a PNG preview. |
+| A single render or a wide panorama slice | A [reconstructed 360° HDR environment](skills/artifexia3d/references/hdri-from-render.md), a preview and a report. Light levels above clipping and areas outside the frame are estimates. |
+| A 2:1 Radiance HDR | An Export Viewer shot JSON, a light report and a GLB with gloss black, chrome and grey spheres. |
 | A 360° panorama | A perspective backplate, camera settings and a review sheet for the horizon, seam and poles. |
 
 [Products and motion](skills/artifexia3d/references/product-workflows.md) · [Material guide](skills/artifexia3d/references/materials.md) · [Procedural studio](skills/artifexia3d/references/studio.md) · [Environments and backplates](skills/artifexia3d/references/backplates.md)
@@ -150,7 +152,7 @@ To reproduce a particular design, save the script revision, commands, seeds, dep
 
 ## Install or update
 
-[ArtIfexia3D v1.9.1](https://github.com/donaldtuttle/artifexia3d/releases/tag/v1.9.1) includes the same skill in all three downloads. Choose one format for your agent.
+[ArtIfexia3D v1.10.0](https://github.com/donaldtuttle/artifexia3d/releases/tag/v1.10.0) includes the same skill in all three downloads. Choose one format for your agent.
 
 | Format | Use |
 | --- | --- |
@@ -188,6 +190,8 @@ Activate the **Python 3.10+** virtual environment used by the agent and install 
 ```sh
 python3 -m pip install pillow numpy scipy
 ```
+
+For the render-to-HDR and Export Viewer handoff tools, also install `opencv-python-headless`. Add `OpenEXR>=3.3` for half-size EXR output or `mitsuba` for the optional sphere render.
 
 On Windows, use `python` if the environment does not provide `python3`. Start a fresh agent session after installation.
 
@@ -245,6 +249,20 @@ A **backplate** is the flat background behind a rendered product. ArtIfexia3D pr
 
 Use a full 2:1 equirectangular PNG, JPEG or Radiance `.hdr`. HDR input also produces a linear HDR backplate. Use `--check-only` to inspect a panorama before export. Scenic concepts from text need an image generator in the host agent. A generated PNG lacks the radiance data of a captured HDR environment.
 
+### From a render to product lighting
+
+> Extend this courtyard render into a 360° HDR. Tell me which parts you had to invent. Prepare a shot for Export Viewer with the courtyard centered behind my product.
+
+The [HDRI guide](skills/artifexia3d/references/hdri-from-render.md) covers camera measurement, two worked perspective examples and a configurable workflow for panorama slices wider than 180°. Adapt the measurements and emitter masks to your source. The supplied [ribbed drum preset](skills/artifexia3d/assets/hdri/ribbed-drum.json) illustrates one particular image.
+
+For an existing 2:1 Radiance HDR, run the handoff directly from the repository root.
+
+```sh
+python3 -B skills/artifexia3d/scripts/hdri_handoff.py scene.hdr output/scene
+```
+
+In [Export Viewer skill v1.1.2](https://github.com/donaldtuttle/Export-Viewer-Web/tree/skill-v1.1.2/skills/export-viewer), use `output/scene-shot.json` with `--shot`, the original environment with `--hdr` and `output/scene-spheres.glb` with `--model`. Replace the spheres with the product when you like the lighting. The light report is in `output/scene-handoff.json`. Shots with `sun` use raster mode.
+
 ## Run from a checkout
 
 The demo runs without an agent or a source photo. Install the Python dependencies above, then run this in a POSIX shell from the repository root. The demo writes to a fresh temporary directory.
@@ -289,7 +307,7 @@ python3 -B tools/build_claude_plugin.py --standalone
 
 The builder writes `artifexia3d.plugin`, `artifexia3d.skill` and `artifexia3d.zip` to `dist/`. The plugin contains the [plugin guide](docs/claude-plugin.md) as `README.md`, the MIT license, the cube icon and the full [skill](skills/artifexia3d). All three archives use fixed timestamps and include the [third-party notices](THIRD_PARTY_NOTICES.md).
 
-For a new release, set the same version in [SKILL.md](skills/artifexia3d/SKILL.md) and the [plugin manifest](.claude-plugin/plugin.json). The build fails if they disagree. Publish a GitHub release with the matching tag, such as `v1.9.1`.
+For a new release, set the same version in [SKILL.md](skills/artifexia3d/SKILL.md) and the [plugin manifest](.claude-plugin/plugin.json). The build fails if they disagree. Publish a GitHub release with the matching tag, such as `v1.10.0`.
 
 The [release workflow](.github/workflows/claude-plugin.yml) checks the tag, runs the packaging tests and validates the unpacked archive with Claude Code’s strict directory checks. It attaches the three archives to the release and downloads each one for a byte comparison. The download links above follow the latest release. For a retry, choose **Actions → Claude plugin → Run workflow** and select the release tag. An existing asset is checked and left intact. Selecting a branch runs only the checks and build.
 
@@ -309,7 +327,12 @@ python3 -B -m unittest discover -s tests -v
 The [test suite](tests) checks model faults, exact rebuilds, product dimensions, part motion, flight clearance, GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.9.1 and upgrade notes</summary>
+<summary>Version 1.10.0 and upgrade notes</summary>
+
+**1.10.0**
+
+- [Build a 360° environment from a render](skills/artifexia3d/references/hdri-from-render.md) and hand its lighting to Export Viewer skill v1.1.2. The existing modeling, material, city and motion scripts are unchanged.
+- The new HDR tools use OpenCV. Existing workflows keep their original Python dependencies.
 
 **1.9.1**
 

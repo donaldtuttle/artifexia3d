@@ -55,7 +55,7 @@ def build(root, tag=None):
         "README.md": read_file(root, root / README),
         "LICENSE": read_file(root, root / "LICENSE"),
     }
-    for pattern in ("SKILL.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "requirements.txt", "agents/openai.yaml", "references/*.md", "scripts/*.py"):
+    for pattern in ("SKILL.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "requirements.txt", "agents/openai.yaml", "assets/hdri/ribbed-drum.json", "references/*.md", "scripts/*.py"):
         paths = sorted(p for p in skill.glob(pattern) if not p.name.startswith("."))
         if not paths:
             raise ValueError(f"Missing plugin input: {pattern}")

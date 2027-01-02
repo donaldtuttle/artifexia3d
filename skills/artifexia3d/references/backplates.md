@@ -8,6 +8,7 @@
 | Perspective backplate alone | If a panorama is available, project it. Otherwise use the host image generator to create a conventional wide photograph with straight lines and a usable foreground. |
 | A matching pair | Create or load one environment, then project the exact same file. Keep the original as the environment. Deliver both without a second approval step. |
 | Studio lighting with a plate | Use the linear studio rig in the procedural guide, then project its .hdr file. |
+| One render to extend into a full environment | Follow [HDRI from a render](hdri-from-render.md). It measures coverage first and labels invented areas. |
 | Check an existing panorama | Run --check-only and inspect the review sheet. Give a specific verdict for the requested view. |
 
 Treat a supplied photo as a style reference unless the user asks to project an existing panorama or preserve a scene exactly. A regular photo contains only one view. An invented surround is a new concept. Do not stretch a flat photograph or infer spherical coverage from its dimensions alone.

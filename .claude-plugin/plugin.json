@@ -1,7 +1,7 @@
 {
   "name": "artifexia3d",
-  "version": "1.9.1",
-  "description": "Build editable GLB models, PBR materials, lighting and animation. Model products in millimeters, create turntables and exploded views, or fly through terrain and modern, steampunk or cyberpunk cities. Generate HDR skies and studio backplates, inspect geometry, rebuild a model from its settings and prepare product variants for Export Viewer.",
+  "version": "1.10.0",
+  "description": "Build editable GLB models, PBR materials, lighting and animation. Model products in millimeters, create turntables and exploded views, or fly through terrain and modern, steampunk or cyberpunk cities. Extend a render into a 360° HDR environment, generate HDR skies and studio backplates, inspect geometry, rebuild a model from its settings and prepare product variants for Export Viewer.",
   "author": {
     "name": "Donald Tuttle",
     "url": "https://github.com/donaldtuttle"

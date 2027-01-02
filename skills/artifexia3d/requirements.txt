@@ -2,3 +2,7 @@
 pillow
 numpy
 scipy
+# HDRI closure tools (hdri_*.py). OpenEXR adds an EXR copy. mitsuba adds the sphere test.
+opencv-python-headless
+# OpenEXR>=3.3
+# mitsuba

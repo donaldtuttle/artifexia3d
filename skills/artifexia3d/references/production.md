@@ -71,3 +71,4 @@ Before the handover:
 1. Run `inspect_glb.py` on the base model. Fix holes, flipped faces and floating parts here. The renderer cannot.
 2. Name the parts and materials that a brief may mention, such as `Lid` or `Label`.
 3. Build embedded cameras, motion and the matching HDR here. Leave fog, sun, glow and framing to the renderer.
+4. For a custom Radiance HDR, run `hdri_handoff.py` and pass its starting shot to Export Viewer’s `render.py --shot`. Keep this separate from the batch production file. See [HDRI from a render](hdri-from-render.md#6-hand-over-to-export-viewer).

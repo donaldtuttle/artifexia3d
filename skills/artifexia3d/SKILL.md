@@ -1,10 +1,10 @@
 ---
 name: artifexia3d
 license: MIT
-compatibility: Python 3.10+ with Pillow, NumPy and SciPy for the local scripts.
+compatibility: Python 3.10+ with Pillow, NumPy and SciPy for the local scripts. The render-to-HDR and HDR handoff tools also need opencv-python-headless.
 metadata:
-  version: "1.9.1"
-description: Use for procedural 3D modeling, textures, PBR materials and GLB exports. Generate weave, marble and noise patterns or turn material photos into PBR texture maps and OpenPBR layers. Export displaced swatches as GLB or OBJ files. Animate turntables and oceans. Build bottles, jars, cases and knobs in millimeters, assemble and light them, and animate hinges, knobs, exploded views, WAV-driven parts and FPV flights. Recolor any GLB and build product finishes. Model spacecraft, jets and vehicles with engine flames, build river canyons and modern, steampunk or cyberpunk cities with buildings, scatter rocks and fly a craft with chase cameras, HDR sky and sound. Inspect any GLB for holes, flipped faces, floating parts and scale. Model fractal terrain, cymatic plates, QOFT-inspired geometry and audio-reactive tori. Use for seamless swatches, glTF ORM packing, KeyShot shader setup, U3M inspection, HDRI studio lighting, scenic 360 panoramas, matched perspective backplates, camera framing and environment seam checks.
+  version: "1.10.0"
+description: Use for procedural 3D modeling, PBR textures, materials and GLB exports. Make weave, marble and noise or convert material photos to PBR texture maps and OpenPBR layers. Export displaced swatches as GLB or OBJ files. Animate turntables and oceans. Build bottles, jars, cases and knobs in millimeters, assemble and light them, and animate hinges, knobs, exploded views, WAV-driven parts and FPV flights. Recolor any GLB and build product finishes. Build spacecraft, jets, vehicles, engine flames, river canyons and modern, steampunk or cyberpunk cities. Scatter rocks and fly with chase cameras, HDR sky and sound. Inspect any GLB for holes, flipped faces, floating parts and scale. Model fractal terrain, cymatic plates, QOFT-inspired geometry and audio-reactive tori. Extend one render into a 360 HDR for Export Viewer. Use for seamless swatches, glTF ORM packing, KeyShot shader setup, U3M inspection, HDRI studio lighting, scenic 360 panoramas, matched perspective backplates, camera framing and environment seam checks.
 ---
 
 # ArtIfexia3D
@@ -17,6 +17,8 @@ Run scripts from this skill directory with Python 3.10 or newer. If dependencies
 python3 -m pip install pillow numpy scipy
 ```
 
+For the new HDRI tools, add `opencv-python-headless`. Install `OpenEXR>=3.3` only for an EXR copy and `mitsuba` for the optional sphere render.
+
 On Windows, use `python` in the activated environment if `python3` is unavailable. Use absolute paths for user assets and fresh destinations. In the examples, replace `/path/to/project` with the user's project folder. Never write outputs into this skill directory. The -B flag keeps Python caches out of it.
 
 ## Choose a workflow
@@ -24,6 +26,7 @@ On Windows, use `python` in the activated environment if `python3` is unavailabl
 Use only the requested branches.
 
 - For HDRI & Backplate requests, scenic environments from text or reference photos, panorama quality checks, camera changes and matching product backgrounds, read [Environments and backplates](references/backplates.md) first. Use the same panorama for every matched view. Keep the texture approval workflow below specific to material swatches.
+- To extend a single render into a 360° HDR, or to prepare a Radiance HDR for Export Viewer, see [HDRI from a render](references/hdri-from-render.md). Use `hdri_handoff.py` for the three spheres, starting shot and light report.
 - For PBR materials, swatch preparation, U3M and engine-specific handoff, read [Materials](references/materials.md). For a supplied texture, continue below.
 - For procedural textures, shapes, WAV-driven meshes, and procedural studio lights, read [Procedural studio](references/studio.md). A mesh or light can stand alone. Skip the photo workflow for these requests. Generate fractal terrain, cymatic plates, tori, weave, marble, noise and studio lights with scripts/studio.py, and adjust its options to fit the request. Write a separate generator only when the user asks for something the script cannot produce, and say so.
 - For a bottle, jar, case or knob, part placement, a glTF light rig, a moving part, audio-driven movement or a camera flight over terrain, read [Products and motion](references/product-workflows.md). These scripts work in millimeters and can be chained. For animated products, add motion before running `product_lighting.py` so the fitted camera accounts for moving parts.
