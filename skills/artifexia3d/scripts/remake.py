@@ -18,6 +18,7 @@ from PIL import Image
 import assemble
 import audio_motion
 import canyon
+import city
 import finish
 import flight
 import flythrough
@@ -49,6 +50,7 @@ MODULES = dict(
     hardsurface=hardsurface,
     plume=plume,
     canyon=canyon,
+    city=city,
     flight=flight,
     scatter=scatter,
     follow_camera=follow_camera,
@@ -70,6 +72,7 @@ INPUTS = dict(
     hardsurface=[],
     plume=["input"],
     canyon=[],
+    city=[],
     flight=["input", "craft"],
     scatter=["input", "item"],
     follow_camera=["input"],
@@ -364,7 +367,10 @@ def differences(old, new, files):
     found = {}
     # A new input can bring its own recipe, which adds steps in front.
     for i, (label, a, b) in enumerate(zip(labels(old), old, new[-len(old) :])):
-        before, after = flat(a["settings"]), flat(b["settings"])
+        # A setting that came with a newer version had its default before.
+        known = options(a["script"])
+        newer = {k: known[k].default for k in b["settings"] if k not in a["settings"] and k in known}
+        before, after = flat({**newer, **a["settings"]}), flat(b["settings"])
         for name in dict.fromkeys([*before, *after]):
             pair = [before.get(name), after.get(name)]
             if pair[0] != pair[1]:

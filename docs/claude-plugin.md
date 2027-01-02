@@ -14,6 +14,12 @@ Keep the GLB for your next request.
 
 The model stores the settings used to build it. For a project that used an external texture or recording, keep that source file too.
 
+## Build a city
+
+> Build a steampunk city with seed 42, a clock tower and a moving train. Return the animated GLB and a separate night HDR. Keep the street plan and make a second version with the train parked for a camera flight.
+
+The [city guide](skills/artifexia3d/references/craft-and-flight.md#cities) covers the modern, steampunk and cyberpunk styles. Open the GLB in [Export Viewer](https://donaldtuttle.github.io/Export-Viewer-Web/) and load the HDR for lighting. Keep any [custom style](skills/artifexia3d/references/city-styles.md) with the project for future rebuilds.
+
 ## Set up a local Python environment
 
 The tools require Python 3.10 or newer. In the environment Claude uses to run the scripts, install the dependencies.
@@ -24,4 +30,4 @@ python3 -m pip install pillow numpy scipy
 
 The [workflow guide](skills/artifexia3d/SKILL.md) covers inspection, materials, lighting and animation. See the [project on GitHub](https://github.com/donaldtuttle/artifexia3d) for examples and the [latest release](https://github.com/donaldtuttle/artifexia3d/releases/latest) for updates.
 
-Created by [Donald Tuttle](https://github.com/donaldtuttle). Distributed under the [MIT license](LICENSE).
+Created by [Donald Tuttle](https://github.com/donaldtuttle). Distributed under the [MIT license](LICENSE). See the [third-party notices](skills/artifexia3d/THIRD_PARTY_NOTICES.md) for citygen attribution.

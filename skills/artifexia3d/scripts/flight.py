@@ -25,7 +25,7 @@ DEFAULTS = dict(
     route={},
 )
 NOTES = dict(
-    path="Route. Auto follows the river of canyon.py, or else flies an oval",
+    path="Route. Auto follows the river of canyon.py or the boulevard of city.py, or else flies an oval",
     ground="Name of the ground mesh. Empty picks the widest one. Everything else is an obstacle",
     duration="Seconds for one loop",
     fps="Keyframes per second, 12 to 120",
@@ -200,13 +200,17 @@ def apply(doc, data, settings):
     k = K / 960  # Smoothing widths below are keys out of 960.
 
     # Landscape: one ground mesh plus obstacles.
-    land = list(meshes(doc, data))
+    land = [m for m in meshes(doc, data) if (m[3].get("extras") or {}).get("passable") is not True]  # Not smoke.
     if not land:
         raise ValueError("No landscape mesh in the scene")
-    if s["ground"]:
-        picked = [m for m in land if m[0].casefold() == s["ground"].casefold()]
+    # A city names its own ground, because its land has a hole where the city stands.
+    named = s["ground"] or next((n["extras"]["ground"] for n in doc["nodes"]
+                                 if isinstance(n.get("extras"), dict) and "route_xz_m" in n["extras"]
+                                 and isinstance(n["extras"].get("ground"), str)), "")
+    if named:
+        picked = [m for m in land if m[0].casefold() == named.casefold()]
         if len(picked) != 1:
-            raise ValueError(f"Expected one mesh named {s['ground']!r}, found {len(picked)}")
+            raise ValueError(f"Expected one mesh named {named!r}, found {len(picked)}")
         ground = picked[0]
     else:
         ground = max(land, key=lambda m: np.ptp(m[1][:, [0, 2]], axis=0).prod())
@@ -225,7 +229,7 @@ def apply(doc, data, settings):
             wanted, q = q[:, 1], q[:, [0, 2]]
     elif kind == "river":
         if not routes:
-            raise ValueError("Only canyon.py landscapes have a river path")
+            raise ValueError("Only canyon.py and city.py landscapes have a stored path")
         q = np.asarray(routes[0], float)
     else:
         q = _route(kind, 4096, lo, hi)[:-1]
