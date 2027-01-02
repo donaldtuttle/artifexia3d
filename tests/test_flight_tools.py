@@ -170,6 +170,22 @@ class FlightTools(unittest.TestCase):
         ray = [np.cos(lat) * np.cos(lon), np.sin(lat), np.cos(lat) * np.sin(lon)]
         self.assertGreater(np.dot(ray, info["sun_direction"]), np.cos(np.radians(2)))
 
+    def test_sky_aims_the_planet_for_the_chosen_viewer(self):
+        flown = f"--flight={self.dir / 'hot.glb'}"
+        default, export, gltf = (
+            quiet(space_sky.main, [str(self.dir / f"{name}.hdr"), "--width=256", flown, *more])
+            for name, more in (("default", []), ("export", ["--viewer=export"]), ("gltf", ["--viewer=gltf"])))
+        self.assertEqual((self.dir / "default.hdr").read_bytes(), (self.dir / "export.hdr").read_bytes())
+        # In the file's own axes, the planet stands 13 degrees beside the heading at the highest point.
+        spots = flight_audio.track(self.dir / "hot.glb")[1]
+        i = int(spots[:, 1].argmax())
+        way = spots[(i + 1) % len(spots)] - spots[i - 1]
+        heading = np.degrees(np.arctan2(way[2], way[0]))
+        self.assertAlmostEqual((gltf["planet_azimuth"] - heading) % 360, 13, delta=0.1)
+        # Export Viewer's quarter turn takes file (x, z) to world (z, -x). The sun turns with the planet.
+        x, y, z = gltf["sun_direction"]
+        np.testing.assert_allclose(default["sun_direction"], [z, y, -x], atol=1e-4)
+
     def test_sound_loops_and_marks_the_arches(self):
         info = quiet(flight_audio.main, [str(self.dir / "hot.glb"), str(self.dir / "f.wav")])
         rate, x = wavfile.read(self.dir / "f.wav")

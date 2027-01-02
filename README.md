@@ -281,6 +281,7 @@ The [test suite](tests) checks model faults, exact rebuilds, product dimensions,
 - Added `follow_camera.py`, a camera for any part with its own lag, look-ahead, bank, shake and clearance.
 - `canyon.py` and `flight.py` take your own closed route. `canyon.py` can save rock, dust, snow, water and height masks.
 - Flights store a list of events that the sound and Export Viewer share.
+- `space_sky.py` can aim the planet for three.js and other viewers that keep the file's own axes, with `--viewer gltf`. Export Viewer stays the default.
 - JSON settings can also name a `.json` file. A stored recipe still can't.
 
 **1.5.0**
