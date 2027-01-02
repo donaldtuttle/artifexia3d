@@ -8,6 +8,8 @@ from pathlib import Path
 
 import numpy as np
 from scipy.interpolate import CubicSpline
+from scipy.spatial import ConvexHull, QhullError
+from scipy.spatial.transform import Rotation, Slerp
 
 import recipe
 from inspect_glb import Scene, PACKED
@@ -198,57 +200,109 @@ def world_matrix(doc, index):
     return result
 
 
+def mesh_points(doc, data, index):
+    """Return the points that a node's mesh uses at rest, in the node's own space."""
+    node = doc["nodes"][index]
+    if "skin" in node or "EXT_mesh_gpu_instancing" in node.get("extensions", {}):
+        raise ValueError("Bake skinning and instances before measuring the assembly")
+    mesh, found = doc["meshes"][node["mesh"]], []
+    for prim in mesh["primitives"]:
+        p = accessor(doc, data, prim["attributes"]["POSITION"]).astype(float)
+        for w, target in zip(node.get("weights", mesh.get("weights", [])), prim.get("targets", [])):
+            if w and "POSITION" in target:
+                p += w * accessor(doc, data, target["POSITION"])
+        if "indices" in prim:
+            p = p[np.unique(accessor(doc, data, prim["indices"]))]
+        found.append(p)
+    return np.concatenate(found)
+
+
 def bounds(doc, data, index=None):
     low, high = np.full(3, np.inf), np.full(3, -np.inf)
     for i in active(doc, index):
-        node = doc["nodes"][i]
-        if "mesh" not in node:
+        if "mesh" not in doc["nodes"][i]:
             continue
-        if "skin" in node or "EXT_mesh_gpu_instancing" in node.get("extensions", {}):
-            raise ValueError("Bake skinning and instances before measuring the assembly")
         mat = world_matrix(doc, i)
-        mesh = doc["meshes"][node["mesh"]]
-        for prim in mesh["primitives"]:
-            p = accessor(doc, data, prim["attributes"]["POSITION"]).astype(float)
-            for w, target in zip(
-                node.get("weights", mesh.get("weights", [])), prim.get("targets", [])
-            ):
-                if w and "POSITION" in target:
-                    p += w * accessor(doc, data, target["POSITION"])
-            if "indices" in prim:
-                p = p[np.unique(accessor(doc, data, prim["indices"]))]
-            p = p @ mat[:3, :3].T + mat[:3, 3]
-            low, high = np.minimum(low, p.min(0)), np.maximum(high, p.max(0))
+        p = mesh_points(doc, data, i) @ mat[:3, :3].T + mat[:3, 3]
+        low, high = np.minimum(low, p.min(0)), np.maximum(high, p.max(0))
     if not np.isfinite([low, high]).all():
         raise ValueError("No measurable mesh")
     return low, high
 
 
+def sample_track(keys, values, mode, path, times):
+    """Evaluate an animation channel the way glTF defines it. Ends hold their value."""
+    t = np.clip(times, keys[0], keys[-1])
+    i = np.clip(np.searchsorted(keys, t, "right") - 1, 0, len(keys) - 1)
+    if mode == "CUBICSPLINE":
+        before, values, after = values[::3], values[1::3], values[2::3]
+    if mode == "STEP" or len(keys) == 1:
+        return values[i]
+    if mode == "CUBICSPLINE":
+        i = np.minimum(i, len(keys) - 2)
+        h = (keys[i + 1] - keys[i])[:, None]
+        u = (t - keys[i])[:, None] / h
+        return (
+            (2 * u**3 - 3 * u**2 + 1) * values[i]
+            + h * (u**3 - 2 * u**2 + u) * after[i]
+            + (3 * u**2 - 2 * u**3) * values[i + 1]
+            + h * (u**3 - u**2) * before[i + 1]
+        )
+    if path == "rotation":
+        return Slerp(keys, Rotation.from_quat(values))(t).as_quat()
+    return np.column_stack([np.interp(t, keys, v) for v in values.T])
+
+
 def motion_bounds(doc, data):
-    """Return the bounds of the resting model and of every clip, sampled at 33 times."""
+    """Return the bounds of the resting model and of every clip, at each key and between keys."""
     low, high = bounds(doc, data)
+    up, shapes = parents(doc), {}
     for clip in doc.get("animations", []):
-        tracks = []
+        tracks, times = {}, [np.zeros(1)]
         for channel in clip["channels"]:
             node, path = channel["target"].get("node"), channel["target"]["path"]
             if node is None or path not in ("translation", "rotation", "scale"):
                 continue
             sampler = clip["samplers"][channel["sampler"]]
-            times = accessor(doc, data, sampler["input"])
-            values = accessor(doc, data, sampler["output"])
-            if sampler.get("interpolation") == "CUBICSPLINE":
-                values = values[1::3]  # Leave out the tangents.
-            tracks.append((node, path, times, values))
-        end = max((times[-1] for _, _, times, _ in tracks), default=0)
-        for t in np.linspace(0, end, 33) if end else ():
-            nodes = [dict(n) for n in doc["nodes"]]
-            for node, path, times, values in tracks:
-                value = np.array([np.interp(t, times, v) for v in values.T])
-                if path == "rotation":
-                    value /= np.linalg.norm(value)
-                nodes[node][path] = value.tolist()
-            lo, hi = bounds({**doc, "nodes": nodes}, data)
-            low, high = np.minimum(low, lo), np.maximum(high, hi)
+            mode = sampler.get("interpolation", "LINEAR")
+            keys = accessor(doc, data, sampler["input"]).astype(float)
+            values = accessor(doc, data, sampler["output"]).astype(float)
+            tracks.setdefault(node, {})[path] = (keys, values, mode)
+            # A turn or a curve can reach farthest between two keys.
+            curved = mode == "CUBICSPLINE" or path == "rotation" and mode != "STEP"
+            part = 4 if curved else 1
+            at = np.arange((len(keys) - 1) * part + 1) / part
+            times.append(np.interp(at, np.arange(len(keys)), keys))
+        times = np.unique(np.concatenate([*times, np.linspace(0, max(map(np.max, times)), 33)]))
+        locals_ = {}
+        for node, paths in tracks.items():
+            n, trs = doc["nodes"][node], {}
+            for path, rest in (("translation", [0, 0, 0]), ("rotation", [0, 0, 0, 1]), ("scale", [1, 1, 1])):
+                still = np.tile(np.asarray(n.get(path, rest), float), (len(times), 1))
+                trs[path] = sample_track(*paths[path], path, times) if path in paths else still
+            m = np.tile(np.eye(4), (len(times), 1, 1))
+            m[:, :3, :3] = Rotation.from_quat(trs["rotation"]).as_matrix() * trs["scale"][:, None]
+            m[:, :3, 3] = trs["translation"]
+            locals_[node] = m
+        for i in active(doc):
+            chain = [i]
+            while chain[-1] in up:
+                chain.append(up[chain[-1]])
+            if "mesh" not in doc["nodes"][i] or not tracks.keys() & set(chain):
+                continue
+            world = np.eye(4)[None]
+            for j in chain:
+                world = (locals_[j] if j in locals_ else Scene.local(doc["nodes"][j])) @ world
+            if i not in shapes:
+                shapes[i] = mesh_points(doc, data, i)
+                try:
+                    shapes[i] = shapes[i][ConvexHull(shapes[i]).vertices]
+                except QhullError:
+                    pass  # A flat or tiny part keeps all its points.
+            for some in np.array_split(world, len(world) // 64 + 1):
+                p = some[:, :3, :3] @ shapes[i].T + some[:, :3, 3:]
+                low = np.minimum(low, p.min((0, 2)))
+                high = np.maximum(high, p.max((0, 2)))
     return low, high
 
 
