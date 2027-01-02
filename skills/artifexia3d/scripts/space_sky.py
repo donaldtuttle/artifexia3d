@@ -110,6 +110,9 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("output", type=Path, help="New .hdr panorama")
     p.add_argument("--flight", type=Path, help="GLB from flight.py. Puts the planet ahead of its highest point")
+    p.add_argument("--viewer", choices=["export", "gltf"], default="export",
+                   help="Where --flight aims the sky. export is Export Viewer, gltf is a viewer that keeps the "
+                        "file's own axes, such as three.js. No effect without --flight")
     p.add_argument("--width", type=int, default=3072, help="Pixels across, 256 to 8192. Height is half")
     p.add_argument("--seed", type=int, default=8)
     p.add_argument("--horizon", default="#EFBCA2", help="Sky color at the horizon")
@@ -141,7 +144,9 @@ def main(argv=None):
             i = int(spots[:, 1].argmax())
             way = spots[(i + 1) % len(spots)] - spots[i - 1]
             # Export Viewer turns imports a quarter turn, so file (x, z) becomes world (z, -x).
-            a.planet_azimuth = float(np.degrees(np.arctan2(-way[0], way[2]))) + 13
+            # Other glTF viewers keep the file's axes.
+            x, z = (way[2], -way[0]) if a.viewer == "export" else (way[0], way[2])
+            a.planet_azimuth = float(np.degrees(np.arctan2(z, x))) + 13
         sky, sun = paint(a)
         write_hdr(a.output, sky.astype(np.float32))
     except (ValueError, LookupError, OSError) as exc:

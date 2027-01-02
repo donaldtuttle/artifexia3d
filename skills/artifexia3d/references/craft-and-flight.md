@@ -203,8 +203,9 @@ python3 -B scripts/follow_camera.py /work/fly.glb /work/fly-side.glb --target "C
 
 ## Sky and sound
 
-- `--flight` places the planet ahead of the highest point of the flight, and the sun to its side. It assumes Export Viewer's import direction. Elsewhere, rotate the HDR.
-- Use the printed `sun_direction` for a matching light in the viewer.
+- `--flight` places the planet ahead of the highest point of the flight, and the sun to its side. By default it aims for Export Viewer, which turns imports a quarter turn.
+- For three.js and other viewers that keep the file's own axes, add `--viewer gltf`. If the planet still misses, the viewer maps panoramas differently, so rotate the HDR there.
+- Use the printed `sun_direction` for a matching light. It is valid only in the viewer that the sky was made for.
 - `flight_audio.py` bends the engine with the bank, pans with the turns, fades canyon echo as the craft climbs, and adds a rush at each pass in the event list. `--music 0` removes the chords.
 - The GLB holds no sound. Combine the video and WAV when encoding.
 
