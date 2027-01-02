@@ -2,11 +2,22 @@
 
 [![skills.sh installs](https://skills.sh/b/donaldtuttle/artifexia3d)](https://skills.sh/donaldtuttle/artifexia3d)
 
-**ArtIfexia3D is an AI agent skill for procedural 3D modeling and product visualization.** Describe a weave or marble pattern in plain language to generate procedural textures, or start with a material photo. The local Python tools build editable PBR texture maps from either source. Textured GLB exports bundle the mesh and maps in one file at the scale you specify.
+**AI agent skill for procedural 3D modeling, PBR materials, studio lighting, animation and product visualization. Integrates with Export Viewer for automated rendering and supports KeyShot, glTF and OpenPBR workflows.**
 
-You can also build a studio lighting setup for KeyShot and generate matching backplates from the same HDRI.
+Describe a product in plain language, from the dimensions of a jar to the way its lid opens. ArtIfexia3D’s local Python tools turn material photos or procedural patterns into editable PBR maps and bundle them with the model in a GLB file at the scale you specify. For KeyShot, you can also create studio lighting and matching backplates from the same HDRI.
 
 [Claude plugin](#claude-plugin) · [Install with npx](#install-with-npx) · [Run the demo](#run-from-a-checkout) · [Benchmark](#cross-platform-reproducibility) · [View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [MIT license](LICENSE)
+
+## Rendering and companion tools
+
+| Tool | What you can do |
+| --- | --- |
+| [Export Viewer](https://donaldtuttle.github.io/Export-Viewer-Web/) | Open a GLB in your browser, compare finishes in real time or with path tracing, and record physics and animation. |
+| [Export Viewer AI Skill](https://github.com/donaldtuttle/Export-Viewer-Web/tree/main/skills/export-viewer) | Give the skill ArtIfexia3D’s `ready.json` to render every combination of finishes, camera views and lighting setups in a batch and check each image for quality. |
+| [KeyShot Python](https://github.com/donaldtuttle/Unofficial_KeyShot_Python) | Use the unofficial Python API references and example scripts to automate scene setup and rendering in KeyShot. |
+| [Scanbench](https://github.com/donaldtuttle/Scanbench) | Prepare CAD assemblies, repair scanned meshes and optimize geometry before rendering. |
+
+## Material example
 
 > Use this photo of a 240 mm wide upholstery swatch. Keep the full frame. Create a 2 × 2 repeat preview, an OpenPBR texture set and a 3D sample with a little sheen.
 
