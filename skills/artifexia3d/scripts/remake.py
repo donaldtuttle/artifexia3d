@@ -17,13 +17,20 @@ from PIL import Image
 
 import assemble
 import audio_motion
+import canyon
+import finish
+import flight
 import flythrough
+import follow_camera
+import hardsurface
 import maps
 import motion
 import ocean
+import plume
 import product
 import product_lighting
 import recipe
+import scatter
 import studio
 import turntable
 from files import new_file
@@ -39,6 +46,13 @@ MODULES = dict(
     motion=motion,
     audio_motion=audio_motion,
     flythrough=flythrough,
+    hardsurface=hardsurface,
+    plume=plume,
+    canyon=canyon,
+    flight=flight,
+    scatter=scatter,
+    follow_camera=follow_camera,
+    finish=finish,
 )
 # Files that each script reads. Only the person running this can supply them, apart from copies
 # inside the GLB. A script with an "input" can also continue the step before it.
@@ -53,6 +67,13 @@ INPUTS = dict(
     motion=["input"],
     audio_motion=["input", "wav"],
     flythrough=["input"],
+    hardsurface=[],
+    plume=["input"],
+    canyon=[],
+    flight=["input", "craft"],
+    scatter=["input", "item"],
+    follow_camera=["input"],
+    finish=["input"],
 )
 OUTPUTS = ["output", "out"]
 
@@ -133,6 +154,9 @@ def command(script, settings, files, check=False):
             flag = x.option_strings[-1]
             if isinstance(value, list):
                 rest += [flag, *map(text, value)]
+            elif isinstance(x.default, dict) and not isinstance(value, dict):
+                # Typed text here could name a file. Only the user may do that.
+                raise ValueError(f"The recipe has a damaged setting for {script}")
             elif isinstance(value, dict) and isinstance(x.default, dict):
                 rest.append(f"{flag}={json.dumps(value)}")
             else:
@@ -169,14 +193,25 @@ def parse(name, text, kind, many=False):
     return parts if many else parts[0]
 
 
-def change_part(parts, path, text):
+def change_part(parts, path, text, script):
     """Change one setting of one part, named by the end of parts.Handle.height_mm."""
+    if script == "finish" and parts and not any(isinstance(x, dict) for x in parts.values()):
+        part = ".".join(path)  # A part and the name of its material.
+        if part not in parts:
+            raise ValueError(f"There is no part named {part}. Choose from {', '.join(parts)}")
+        return {**parts, part: text}
     part, key = ".".join(path[:-1]), path[-1].replace("-", "_")
     if part not in parts:
         raise ValueError(f"There is no part named {part or key}. Choose from {', '.join(parts)}")
-    if key not in assemble.PART:
-        raise ValueError(f"There is no setting named {key}. Choose from {', '.join(assemble.PART)}")
-    known = assemble.PART[key]
+    if script == "hardsurface":
+        settings = {k: v for k, v in hardsurface.PART.items() if isinstance(v, (str, float))}
+    elif script == "finish":
+        settings = {"color": "", "glow_color": "", **dict.fromkeys(finish.VALUES, 0.0)}
+    else:
+        settings = assemble.PART
+    if key not in settings:
+        raise ValueError(f"There is no setting named {key}. Choose from {', '.join(settings)}")
+    known = settings[key]
     many = isinstance(known, list)
     value = parse(key, text, float if many else type(known), many)
     return {**parts, part: {**parts[part], key: value}}
@@ -213,7 +248,7 @@ def change(steps, text):
     x = options(steps[found[0]]["script"])[name]
     value = value.strip()
     if inner:
-        value = change_part(steps[found[0]]["settings"][name], inner, value)
+        value = change_part(steps[found[0]]["settings"][name], inner, value, steps[found[0]]["script"])
     elif x.nargs == 0:
         if value.lower() not in ("true", "false"):
             raise ValueError(f"{name} is true or false")
@@ -265,8 +300,10 @@ def embedded_files(doc, data, steps):
                 raw = embedded_photo(doc, data, info["sha256"])
             elif name == "input":
                 raw = embedded_model(data, info)
-            else:
+            elif name == "wav":
                 raw = embedded_sound(info)
+            else:
+                raw = None
             if raw:
                 found[i, name] = raw
     return found
@@ -316,7 +353,7 @@ def flat(settings):
     for name, value in settings.items():
         if isinstance(value, dict):
             for part, inner in value.items():
-                result |= {f"{name}.{part}.{key}": x for key, x in inner.items()}
+                result |= {f"{name}.{part}.{key}": x for key, x in (inner or {}).items()}
         else:
             result[name] = value
     return result

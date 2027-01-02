@@ -1,0 +1,4 @@
+# Python 3.10 or newer. Tested with pillow 13.0.0, numpy 2.5.3 and scipy 1.18.1.
+pillow
+numpy
+scipy

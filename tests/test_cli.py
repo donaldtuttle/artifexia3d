@@ -835,7 +835,7 @@ class TestTools(unittest.TestCase):
 
     def test_documented_commands_use_absolute_paths(self):
         # Relative outputs would land inside the installed skill directory.
-        media = re.compile(r"\.(png|jpe?g|hdr|glb|obj|wav|u3m)$")
+        media = re.compile(r"\.(png|jpe?g|hdr|glb|obj|wav|u3m|json)$")
         for doc in ROOT.rglob("*.md"):
             for line in re.findall(r"^python3 .*scripts/.*$", doc.read_text("utf-8"), re.M):
                 _, flag, script, *args = shlex.split(line)

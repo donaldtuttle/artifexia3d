@@ -7,6 +7,7 @@ import struct
 from pathlib import Path
 
 import numpy as np
+from scipy.interpolate import CubicSpline
 
 import recipe
 from inspect_glb import Scene, PACKED
@@ -236,10 +237,32 @@ def check_settings(defaults, settings):
 
 
 def json_object(text):
+    """Read a JSON object typed on the command line, or the .json file it names."""
+    if text.lower().endswith(".json"):
+        text = Path(text).read_text(encoding="utf-8")
     value = json.loads(text)
     if not isinstance(value, dict):
         raise ValueError("Use a JSON object")
     return value
+
+
+def closed_route(points, least=4):
+    """Return a smooth closed curve through [x, z] or [x, y, z] points in meters, as a function of 0..1."""
+    try:
+        q = np.asarray(points, float)
+    except (TypeError, ValueError):
+        raise ValueError("Use route points such as [[x, z], ...] in meters") from None
+    if q.ndim != 2 or q.shape[1] not in (2, 3) or len(q) < least or not np.isfinite(q).all():
+        raise ValueError(f"Use at least {least} route points, all [x, z] or all [x, y, z] in meters")
+    if np.allclose(q[0], q[-1]):
+        q = q[:-1]
+    q = np.vstack([q, q[:1]])
+    steps = np.linalg.norm(np.diff(q, axis=0), axis=1)
+    if steps.min() < 1e-6 or np.abs(q).max() > 30000:
+        raise ValueError("Route points must differ from their neighbors and stay within 30 km")
+    far = np.r_[0, np.cumsum(steps)]
+    curve = CubicSpline(far / far[-1], q, bc_type="periodic")
+    return lambda t: curve(np.asarray(t) % 1)
 
 
 def add_options(p, defaults, notes, choices=None, reads=True):
@@ -257,14 +280,17 @@ def add_options(p, defaults, notes, choices=None, reads=True):
         )
 
 
-def run(script, options, apply, uses, argv=None, listen=None):
+def run(script, options, apply, uses, argv=None, listen=None, more=None):
     """Run a tool as a command and store its settings in the result.
 
     `uses` returns the names of the settings that matter. `listen` replaces the path of
-    another input with its content, and describes that input for the recipe.
+    another input with its content, and describes that input for the recipe. `more` adds
+    options for extra files that the GLB does not depend on.
     """
     p = argparse.ArgumentParser(description=apply.__doc__)
     options(p)
+    if more:
+        more(p)
     a = p.parse_args(argv)
     if a.output.suffix.lower() != ".glb" or a.output.exists() or a.output.is_symlink():
         p.error("Choose a fresh .glb path")

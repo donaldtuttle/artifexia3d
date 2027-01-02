@@ -252,7 +252,7 @@ python3 -B tools/build_claude_plugin.py
 
 The output is `dist/artifexia3d.plugin`. It contains the [plugin guide](docs/claude-plugin.md) as `README.md`, the MIT license, the cube icon and the full [skill](skills/artifexia3d). The archive uses fixed timestamps so checkout times do not change its contents.
 
-For a new release, set the same version in [SKILL.md](skills/artifexia3d/SKILL.md) and the [plugin manifest](.claude-plugin/plugin.json). The build fails if they disagree. Publish a GitHub release with the matching tag, such as `v1.4.1`.
+For a new release, set the same version in [SKILL.md](skills/artifexia3d/SKILL.md) and the [plugin manifest](.claude-plugin/plugin.json). The build fails if they disagree. Publish a GitHub release with the matching tag, such as `v1.6.0`.
 
 The [release workflow](.github/workflows/claude-plugin.yml) checks the tag, runs the packaging tests and validates the unpacked archive with Claude Code’s strict directory checks. It then attaches `artifexia3d.plugin` to the release and downloads it again for a byte comparison. The download link above follows the latest release. For a retry, choose **Actions → Claude plugin → Run workflow** and select the release tag. An existing asset is checked and left intact. Selecting a branch runs only the checks and build.
 
@@ -272,7 +272,20 @@ python3 -B -m unittest discover -s tests -v
 The [test suite](tests) checks model faults, exact rebuilds, product dimensions, part motion, flight clearance, GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.4.1 and upgrade notes</summary>
+<summary>Version 1.6.0 and upgrade notes</summary>
+
+**1.6.0**
+
+- Added `finish.py` and `variants.py`. They recolor any GLB by material or part name and build a whole product line from one production file, which Export Viewer can render.
+- Added `scatter.py` for rocks or copies of any GLB, with slope, spacing, height and keep-out zones.
+- Added `follow_camera.py`, a camera for any part with its own lag, look-ahead, bank, shake and clearance.
+- `canyon.py` and `flight.py` take your own closed route. `canyon.py` can save rock, dust, snow, water and height masks.
+- Flights store a list of events that the sound and Export Viewer share.
+- JSON settings can also name a `.json` file. A stored recipe still can't.
+
+**1.5.0**
+
+- Added `hardsurface.py`, `plume.py`, `canyon.py`, `flight.py`, `space_sky.py` and `flight_audio.py` for craft, engine flames, canyons, chase cameras, space skies and flight sound. `shapes.py` holds their lofts, blades, boxes and rings.
 
 **1.4.1**
 
