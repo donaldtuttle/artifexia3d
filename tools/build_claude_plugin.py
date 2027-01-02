@@ -55,7 +55,7 @@ def build(root, tag=None):
         "README.md": read_file(root, root / README),
         "LICENSE": read_file(root, root / "LICENSE"),
     }
-    for pattern in ("SKILL.md", "LICENSE", "requirements.txt", "agents/openai.yaml", "references/*.md", "scripts/*.py"):
+    for pattern in ("SKILL.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "requirements.txt", "agents/openai.yaml", "references/*.md", "scripts/*.py"):
         paths = sorted(p for p in skill.glob(pattern) if not p.name.startswith("."))
         if not paths:
             raise ValueError(f"Missing plugin input: {pattern}")
@@ -64,6 +64,10 @@ def build(root, tag=None):
     if entries["LICENSE"] != entries[(SKILL / "LICENSE").as_posix()]:
         raise ValueError("Root and skill licenses must match")
 
+    return pack(entries)
+
+
+def pack(entries):
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w") as archive:
         for name, payload in sorted(entries.items()):
@@ -78,11 +82,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", help="Require a release tag matching the skill version")
     parser.add_argument("--output", type=Path, default=Path("dist/artifexia3d.plugin"))
+    parser.add_argument("--standalone", action="store_true",
+                        help="Also write .skill and .zip copies of the plugin's skill next to the plugin")
     args = parser.parse_args()
     try:
         data = build(ROOT, args.tag)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_bytes(data)
+        if args.standalone:
+            with zipfile.ZipFile(io.BytesIO(data)) as plugin:
+                skill = pack({name.removeprefix("skills/"): plugin.read(name)
+                              for name in plugin.namelist() if name.startswith(SKILL.as_posix() + "/")})
+            for suffix in (".skill", ".zip"):
+                path = args.output.with_suffix(suffix)
+                path.write_bytes(skill)
+                print(f"{hashlib.sha256(skill).hexdigest()}  {path}")
     except (OSError, ValueError) as error:
         parser.error(str(error))
     print(f"{hashlib.sha256(data).hexdigest()}  {args.output}")

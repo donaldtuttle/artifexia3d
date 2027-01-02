@@ -1,4 +1,4 @@
-# Craft, canyons and chase cameras
+# Craft, canyons, cities and chase cameras
 
 These tools work in **meters**, unlike the millimeter product tools. +Y is up. A craft's nose points to -Z and its right side to +X. Run from the folder containing `SKILL.md`.
 
@@ -7,10 +7,12 @@ These tools work in **meters**, unlike the millimeter product tools. +Y is up. A
 | Model a ship, jet, drone or vehicle | `hardsurface.py` | GLB |
 | Engine flames or exhaust glow | `plume.py` | GLB |
 | River canyon with rock layers, arches and boulders | `canyon.py` | GLB |
+| City with streets, districts and textured buildings | `city.py` | GLB |
 | Rocks, or copies of any object, over the ground | `scatter.py` | GLB |
 | Fly a craft with a chase camera | `flight.py` | GLB |
 | Another camera that follows any part | `follow_camera.py` | GLB |
 | Space or alien sky | `space_sky.py` | HDR |
+| Night sky with a moon, for lit cities | `night_sky.py` | HDR |
 | Engine sound that matches the flight | `flight_audio.py` | WAV |
 
 `shapes.py` is a library. Import it when a request needs a shape that the tools lack.
@@ -143,6 +145,83 @@ python3 -B scripts/canyon.py /work/land.glb --route /work/route.json --arches 0.
 - Keep neighboring bends farther apart than twice `--wall-m`, or their walls merge.
 - `--masks` saves rock, dust, snow and water as grayscale PNGs, plus 16-bit height. They share the land's UVs and add up to white. Use them to blend your own materials in KeyShot or Maya. `height.txt` has the scale.
 
+## Cities
+
+```sh
+python3 -B scripts/city.py /work/city.glb --seed 7
+python3 -B scripts/flight.py /work/city.glb /work/city-fly.glb --craft /work/craft.glb --altitude 30 --bank 45 --duration 24
+```
+
+How `city.py` builds a city:
+
+1. **A wheel first.** Avenues run out from a plaza, and ring streets cross them. New streets start between the old ones as the rings widen, so blocks keep their size.
+2. **Then bend it.** Smooth waves push neighboring streets the same way, so streets curve without crossing.
+3. **Trace the blocks.** Kerbs, rounded corners and sidewalks follow from the streets around each block. The ground has no overlaps, so it does not flicker.
+4. **Give each block a district.** Downtown, Midtown, Residential, Industrial or Park, by distance from the center and some chance.
+5. **Fill the lots.** Every building faces its street, stays in its lot and keeps clear of its neighbors. Towers rise toward the center.
+
+| Request | Settings |
+| --- | --- |
+| Another city | `--seed` |
+| Old town, or a strict wheel | `--organic 1`, or `--organic 0` |
+| Small town without towers | `--radius-m 320 --extent-m 700 --core 0 --avenues 5 --block-m 80 --avenue-m 14 --street-m 9` |
+| Dense skyline | `--core 0.5 --max-height-m 260` |
+| Dusk or night | `--lit 0.35 --glow 2`, with a dark HDRI |
+| Your own facade colors | `--downtown-colors '#7F98A8,#A89B88'`, also midtown, house and industry |
+
+### Styles
+
+| Style | Look |
+| --- | --- |
+| `modern` (default) | Glass towers, brick and concrete blocks, houses, sheds |
+| `steampunk` | Arched brick and stone under copper crowns, factories, gasworks, gas lamps, a clock tower, an elevated railway, airships |
+| `cyberpunk` | Neon towers, signs in invented letters, picture walls, wet streets, air cars, ad barges, a spire, a hologram whale |
+
+```sh
+python3 -B scripts/city.py /work/steam.glb --style steampunk
+python3 -B scripts/night_sky.py /work/night.hdr
+python3 -B scripts/city.py /work/neon.glb --style cyberpunk
+python3 -B scripts/night_sky.py /work/neon-night.hdr --zenith "#090A1C" --glow "#5A2A66" --smog 0.75 --moon 0 --stars 0.3
+python3 -B scripts/remake.py /work/city.glb /work/city-steam.glb --set style=steampunk --set lit=0.5 --set glow=1.6
+python3 -B scripts/follow_camera.py /work/steam.glb /work/train-chase.glb --target "Train 1 locomotive" --distance 0.9 --height 0.25 --side 0.15
+python3 -B scripts/follow_camera.py /work/neon.glb /work/car-chase.glb --target "Air car B 01" --distance 2.2 --height 0.5
+```
+
+- **A style is a file.** `city.py` lists every `city_NAME.py` in the scripts folder that holds one. To add a style, read [City styles](city-styles.md).
+- **Defaults follow the style.** `steampunk` and `cyberpunk` start with their own seed, size, colors and lit windows. Settings that the user gives always win. `--lit 0` is the same city by day.
+- **Changing the style of a finished city** keeps its streets. Default facade colors change along, and your own colors stay. Windows stay dark until `lit` is set.
+- **Everything moves in one 80-second loop:** trains, airships, gears, air cars, barges and the whale. Smoke stands still. Play all clips at once if another script added one.
+- **Use a dark HDRI,** such as the one from `night_sky.py`. Under a bright one, the city looks like daytime. Street light is baked into an emissive map on the second UV set, so a program without TEXCOORD_1 shows dark streets.
+- `--motion off` parks everything. `flight.py` needs that, and about `--altitude 50` for `steampunk` or `75` for `cyberpunk`, to clear the roofs, railway and parked air cars.
+- `--avenue-m` below 16 leaves out the railway. Both styles bring a camera named `Skyline`. `steampunk` adds `Airship view` and `cyberpunk` adds `Street`.
+- A default `steampunk` city has about 1 million triangles on screen and 42 MB. A `cyberpunk` one has about 670,000 and 30 MB. For a lighter one, use `--texture 512` and a smaller `--radius-m`.
+
+### UVs and materials
+
+- Every surface has UVs in real meters. Walls are always whole window bays and stories, so windows keep their size and are never cut.
+- The UVs repeat and overlap. They suit tiling materials. Baking or painting one building needs its own unwrap.
+- Each material has a base color, normal and packed ORM map. Lit windows add an emissive map.
+- To swap a facade, replace the material by name, such as `Midtown facade 1`. One texture tile covers 8 bays by 8 stories. KeyShot import is untested.
+
+### Parts
+
+`--split district` makes one mesh per district and material. It loads fastest. Split the same city later without moving anything:
+
+```sh
+python3 -B scripts/remake.py /work/city.glb /work/city-parts.glb --set split=building
+```
+
+- `building` gives each one a name such as `Downtown 0001`, with its height and floors in the extras. `block` is in between.
+- The `City route` node stores a boulevard loop and facts such as the number of buildings. Report those, not guesses.
+
+### Limits
+
+- The land is flat. There are no rivers, bridges, cars or interiors, and it does not copy real places. Only `steampunk` and `cyberpunk` have street lamps and moving parts.
+- Walls are open underneath, so close them before 3D printing.
+- If bends would pinch two streets together, the script eases them and stores `organic_used`. If the streets still do not fit, it stops and says what to change.
+- `flight.py` flies above the street. It is not a driving tool: it keeps its clearance from the road too.
+- If a wing comes too close to a building, lower `--bank`, set a smaller `--craft-length` or change `--altitude`.
+
 ## Scatter
 
 ```sh
@@ -157,7 +236,7 @@ python3 -B scripts/scatter.py /work/land.glb /work/rocky.glb --ground Canyon --c
 
 ## Flight and chase camera
 
-`flight.py` follows the canyon river, or an oval or figure eight over any other landscape.
+`flight.py` follows the canyon river, the boulevard of a city, or an oval or figure eight over any other landscape.
 
 - **Clearance is measured on the real banked craft,** wingtips included, at every key. The path rises where needed.
 - Arches, rocks and all other meshes count as obstacles. A near miss stops the run and names the object and time.

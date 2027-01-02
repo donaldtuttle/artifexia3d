@@ -6,7 +6,7 @@
 
 Describe a product in plain language, from the dimensions of a jar to the way its lid opens. ArtIfexia3D’s local Python tools turn material photos or procedural patterns into editable PBR maps and bundle them with the model in a GLB file at the scale you specify. For KeyShot, you can also create studio lighting and matching backplates from the same HDRI.
 
-[Claude plugin](#claude-plugin) · [Install with npx](#install-with-npx) · [Run the demo](#run-from-a-checkout) · [Benchmark](#cross-platform-reproducibility) · [View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [MIT license](LICENSE)
+[Downloads](#install-or-update) · [Procedural cities](#procedural-cities) · [Install with npx](#install-with-npx) · [Run the demo](#run-from-a-checkout) · [Benchmark](#cross-platform-reproducibility) · [View on skills.sh](https://skills.sh/donaldtuttle/artifexia3d/artifexia3d) · [Skill instructions](skills/artifexia3d/SKILL.md) · [MIT license](LICENSE)
 
 ## Rendering and companion tools
 
@@ -16,6 +16,24 @@ Describe a product in plain language, from the dimensions of a jar to the way it
 | [Export Viewer AI Skill](https://github.com/donaldtuttle/Export-Viewer-Web/tree/main/skills/export-viewer) | Give the skill ArtIfexia3D’s `ready.json` to render every combination of finishes, camera views and lighting setups in a batch and check each image for quality. |
 | [KeyShot Python](https://github.com/donaldtuttle/Unofficial_KeyShot_Python) | Use the unofficial Python API references and example scripts to automate scene setup and rendering in KeyShot. |
 | [Scanbench](https://github.com/donaldtuttle/Scanbench) | Prepare CAD assemblies, repair scanned meshes and optimize geometry before rendering. |
+
+## Procedural cities
+
+> Build a cyberpunk city with seed 42. Give me a GLB with the moving air cars and a matching night HDR. Then make a second, static copy for a camera flight.
+
+| Modern | Steampunk | Cyberpunk |
+| :---: | :---: | :---: |
+| ![Modern city with radial avenues](docs/examples/modern.jpg) | ![Steampunk skyline with airships](docs/examples/steampunk.jpg) | ![Cyberpunk towers and neon signs](docs/examples/cyberpunk.jpg) |
+
+Open the animated GLB in [Export Viewer](https://donaldtuttle.github.io/Export-Viewer-Web/), load the night HDR and choose the **Skyline** or **Street** camera. For a separate flight along the boulevard, park the moving parts first.
+
+```sh
+python3 -B skills/artifexia3d/scripts/city.py neon.glb --style cyberpunk --seed 42
+python3 -B skills/artifexia3d/scripts/night_sky.py night.hdr
+python3 -B skills/artifexia3d/scripts/remake.py neon.glb parked.glb --set motion=off
+```
+
+Use `--split building` for individual buildings or keep the default district groups for playback. The [city guide](skills/artifexia3d/references/craft-and-flight.md#cities) covers scale, lighting and flight routes. The [style guide](skills/artifexia3d/references/city-styles.md) explains how to add a style. Custom styles are Python programs. Use a trusted folder and keep the exact style file with your project for rebuilds.
 
 ## Material example
 
@@ -132,9 +150,17 @@ To reproduce a particular design, save the script revision, commands, seeds, dep
 
 ## Install or update
 
-### Claude plugin
+[ArtIfexia3D v1.9.0](https://github.com/donaldtuttle/artifexia3d/releases/tag/v1.9.0) includes the same skill in all three downloads. Choose one format for your agent.
 
-**[Download the latest artifexia3d.plugin](https://github.com/donaldtuttle/artifexia3d/releases/latest/download/artifexia3d.plugin)** · [Browse releases](https://github.com/donaldtuttle/artifexia3d/releases)
+| Format | Use |
+| --- | --- |
+| [artifexia3d.plugin](https://github.com/donaldtuttle/artifexia3d/releases/latest/download/artifexia3d.plugin) | Install the complete Claude plugin with its manifest, icon and guide. |
+| [artifexia3d.skill](https://github.com/donaldtuttle/artifexia3d/releases/latest/download/artifexia3d.skill) | Upload the standalone skill to an agent that accepts `.skill` files. |
+| [artifexia3d.zip](https://github.com/donaldtuttle/artifexia3d/releases/latest/download/artifexia3d.zip) | Use a ZIP importer or extract the `artifexia3d/` folder for a manual install. |
+
+The standalone archives are byte-for-byte identical. GitHub’s **Source code** downloads contain the entire repository.
+
+### Claude plugin
 
 1. Save the `.plugin` file and leave it zipped.
 2. Open [Plugins](https://claude.ai/plugins) in Claude on the web or use **Plugins** in Claude Desktop. If the sidebar says **Customize**, open **Customize → Plugins**.
@@ -258,14 +284,14 @@ Godot 4.8 imported the three samples. A CPU calculation applied the same directi
 From a checkout, run this command with Python 3.10 or later. The builder uses the standard library.
 
 ```sh
-python3 -B tools/build_claude_plugin.py
+python3 -B tools/build_claude_plugin.py --standalone
 ```
 
-The output is `dist/artifexia3d.plugin`. It contains the [plugin guide](docs/claude-plugin.md) as `README.md`, the MIT license, the cube icon and the full [skill](skills/artifexia3d). The archive uses fixed timestamps so checkout times do not change its contents.
+The builder writes `artifexia3d.plugin`, `artifexia3d.skill` and `artifexia3d.zip` to `dist/`. The plugin contains the [plugin guide](docs/claude-plugin.md) as `README.md`, the MIT license, the cube icon and the full [skill](skills/artifexia3d). All three archives use fixed timestamps and include the [third-party notices](THIRD_PARTY_NOTICES.md).
 
-For a new release, set the same version in [SKILL.md](skills/artifexia3d/SKILL.md) and the [plugin manifest](.claude-plugin/plugin.json). The build fails if they disagree. Publish a GitHub release with the matching tag, such as `v1.6.0`.
+For a new release, set the same version in [SKILL.md](skills/artifexia3d/SKILL.md) and the [plugin manifest](.claude-plugin/plugin.json). The build fails if they disagree. Publish a GitHub release with the matching tag, such as `v1.9.0`.
 
-The [release workflow](.github/workflows/claude-plugin.yml) checks the tag, runs the packaging tests and validates the unpacked archive with Claude Code’s strict directory checks. It then attaches `artifexia3d.plugin` to the release and downloads it again for a byte comparison. The download link above follows the latest release. For a retry, choose **Actions → Claude plugin → Run workflow** and select the release tag. An existing asset is checked and left intact. Selecting a branch runs only the checks and build.
+The [release workflow](.github/workflows/claude-plugin.yml) checks the tag, runs the packaging tests and validates the unpacked archive with Claude Code’s strict directory checks. It attaches the three archives to the release and downloads each one for a byte comparison. The download links above follow the latest release. For a retry, choose **Actions → Claude plugin → Run workflow** and select the release tag. An existing asset is checked and left intact. Selecting a branch runs only the checks and build.
 
 ## Scope and verification
 
@@ -283,7 +309,20 @@ python3 -B -m unittest discover -s tests -v
 The [test suite](tests) checks model faults, exact rebuilds, product dimensions, part motion, flight clearance, GLB lighting direction, WAV peaks, small swatches, U3M paths, camera projection, HDR handling and export failures.
 
 <details>
-<summary>Version 1.6.0 and upgrade notes</summary>
+<summary>Version 1.9.0 and upgrade notes</summary>
+
+**1.9.0**
+
+- Build cyberpunk cities, discover additional city styles and change styles while keeping the street layout. See the [changelog](CHANGELOG.md) for the full update since 1.6.0.
+- The release now includes standalone `.skill` and `.zip` downloads alongside the Claude plugin.
+
+**1.8.0**
+
+- Added steampunk cities with moving trains, airships and gears, HDR night skies and a way to park moving parts for flights.
+
+**1.7.0**
+
+- Added procedural streets, districts, textured buildings and a boulevard route for camera flights.
 
 **1.6.0**
 
@@ -382,4 +421,4 @@ For assets made with an unversioned copy, re-export PBR GLBs from the original i
 
 </details>
 
-[MIT License](LICENSE) © 2026 Don Tuttle
+[MIT License](LICENSE) © 2026 Don Tuttle · [Third-party notices](THIRD_PARTY_NOTICES.md)

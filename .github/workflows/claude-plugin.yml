@@ -30,9 +30,9 @@ jobs:
         shell: bash
         run: |
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            python -B tools/build_claude_plugin.py --tag "$GITHUB_REF_NAME"
+            python -B tools/build_claude_plugin.py --standalone --tag "$GITHUB_REF_NAME"
           else
-            python -B tools/build_claude_plugin.py
+            python -B tools/build_claude_plugin.py --standalone
           fi
       - name: Validate the packaged plugin with Claude Code
         shell: bash
@@ -50,21 +50,22 @@ jobs:
           cli="$RUNNER_TEMP/validator/node_modules/@anthropic-ai/claude-code-linux-x64/claude"
           echo "b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5  $cli" | sha256sum -c -
           "$cli" plugin validate "$unpacked" --profile directory --strict
-      - name: Attach and verify the plugin
+      - name: Attach and verify the plugin and standalone skill
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          asset=artifexia3d.plugin
           tag="$GITHUB_REF_NAME"
           existing=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
-          if ! grep -Fxq "$asset" <<< "$existing"; then
-            gh release upload "$tag" "dist/$asset" --repo "$GITHUB_REPOSITORY"
-          fi
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --output "$RUNNER_TEMP/$asset"
-          cmp "dist/$asset" "$RUNNER_TEMP/$asset" || {
-            echo "::error::The existing plugin differs from this build. Left the release asset intact."
-            exit 1
-          }
+          for asset in artifexia3d.plugin artifexia3d.skill artifexia3d.zip; do
+            if ! grep -Fxq "$asset" <<< "$existing"; then
+              gh release upload "$tag" "dist/$asset" --repo "$GITHUB_REPOSITORY"
+            fi
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --output "$RUNNER_TEMP/$asset"
+            cmp "dist/$asset" "$RUNNER_TEMP/$asset" || {
+              echo "::error::The existing $asset differs from this build. Left the release asset intact."
+              exit 1
+            }
+          done
